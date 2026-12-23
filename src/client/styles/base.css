@@ -128,10 +128,11 @@ svg {
   white-space: nowrap;
 }
 
-/* Skor, puan, süre: dar ve hizalı rakamlar */
+/* Skor, puan, süre: dar ve hizalı rakamlar, satır sonunda bölünmez */
 .num {
   font-stretch: 78%;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .muted {

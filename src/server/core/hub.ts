@@ -15,7 +15,7 @@ import type {
   ServerMessage,
 } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/protocol';
-import { ratingChange } from '../../shared/rating';
+import { applyMatch } from '../store/standing';
 import { type MatchRecord, newUser, type Store, type UserRecord } from '../store/store';
 import { BOTS } from './bots';
 import { Bucket } from './limits';
@@ -127,7 +127,11 @@ export class Hub implements RoomHost {
       this.lobbyChat = JSON.parse(chat) as ChatMessage[];
       this.lobbyChatId = this.lobbyChat.at(-1)?.id ?? 0;
     }
-    this.recent = JSON.parse(store.getValue('recent') ?? '[]') as MatchRow[];
+    // Sonucu sonradan düzeltilen maçlar akışta da doğru görünsün.
+    this.recent = (JSON.parse(store.getValue('recent') ?? '[]') as MatchRow[]).map((row) => {
+      const match = store.getMatch(row.id);
+      return match ? this.toRow(match, row.hasReplay) : row;
+    });
     this.nextSweep = env.now() + SWEEP_EVERY;
     this.signups = new Bucket(40, 0.5, env.now());
   }
@@ -174,16 +178,15 @@ export class Hub implements RoomHost {
     const winner = match.winner!;
     const human = records.every((r) => r !== null);
     const ranked = room.state.options.ranked && human;
+    const ratingBefore = seats.map(({ user }, i) => records[i]?.rating ?? user.rating) as [number, number];
     let change: [number, number] | null = null;
     let saved: MatchRecord;
 
     this.store.transaction(() => {
       if (ranked) {
         const pair = records as [UserRecord, UserRecord];
-        change = [0, 1].map((side) =>
-          ratingChange(pair[side]!, pair[1 - side]!, match.target, winner === side),
-        ) as [number, number];
-        for (const side of [0, 1] as const) this.applyResult(pair[side], match, side, change[side]);
+        change = applyMatch(pair, { ...match, winner });
+        for (const side of [0, 1] as const) this.saveStats(pair[side], match, side);
       }
       saved = {
         id: match.id,
@@ -199,9 +202,7 @@ export class Hub implements RoomHost {
           MatchRecord['players'][0],
           MatchRecord['players'][0],
         ],
-        ratingBefore: seats.map((s, i) =>
-          change && records[i] ? records[i].rating - change[i]! : s.user.rating,
-        ) as [number, number],
+        ratingBefore,
         ratingChange: change,
         gammons: match.gammons,
         replay: { options: room.state.options, games: match.games, fair: match.fair },
@@ -230,22 +231,11 @@ export class Hub implements RoomHost {
     return change;
   }
 
-  private applyResult(user: UserRecord, match: FinishedMatch, side: 0 | 1, change: number): void {
-    const won = match.winner === side;
-    const rival = side === 0 ? 1 : 0;
-    user.rating += change;
-    user.bestRating = Math.max(user.bestRating, user.rating);
-    user.experience += match.target;
-    user.matches++;
-    if (won) user.wins++;
-    else user.losses++;
-    // Pozitif seri galibiyet, negatif seri mağlubiyet serisidir.
-    user.streak = won ? Math.max(1, user.streak + 1) : Math.min(-1, user.streak - 1);
-    user.bestStreak = Math.max(user.bestStreak, user.streak);
-    user.gamesWon += match.games.filter((g) => g.result.winner === side).length;
-    user.gamesLost += match.games.filter((g) => g.result.winner === rival).length;
-    user.gammonsWon += match.gammons[side];
-    user.gammonsLost += match.gammons[rival];
+  /** Maç kaydında bulunmayan sayaçlar. */
+  private saveStats(user: UserRecord, match: FinishedMatch, side: 0 | 1): void {
+    const won = match.games.filter((g) => g.result.winner === side).length;
+    user.gamesWon += won;
+    user.gamesLost += match.games.length - won;
     user.rolls += match.stats[side].rolls;
     user.pips += match.stats[side].pips;
     user.doubles += match.stats[side].doubles;
@@ -971,7 +961,9 @@ export class Hub implements RoomHost {
     for (const room of [...this.rooms.values()]) {
       if (!room.isEmpty) continue;
       const idle = now - room.state.lastActive;
-      if (idle > (room.playing ? PAUSED_MATCH_TTL : EMPTY_ROOM_TTL)) this.dropRoom(room, 'Oda kapandı.');
+      if (idle <= (room.playing ? PAUSED_MATCH_TTL : EMPTY_ROOM_TTL)) continue;
+      if (room.playing) room.abandon();
+      this.dropRoom(room, 'Oda kapandı.');
     }
     for (const [code, entry] of this.linkCodes) if (entry.expires <= now) this.linkCodes.delete(code);
   }

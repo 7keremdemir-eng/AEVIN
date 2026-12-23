@@ -480,8 +480,9 @@ class Table {
         if (!alive()) return;
         this.show(m);
         if (m.winner !== null && this.players) this.set({ final: { match: m, players: this.players } });
-        if (seat !== null) sound.play(ev.result.winner === seat ? 'win' : 'lose');
-        else sound.play('chime');
+        const winner = m.winner ?? ev.result.winner;
+        if (seat === null || m.score[winner] === 0) sound.play('chime');
+        else sound.play(winner === seat ? 'win' : 'lose');
         return;
       }
 

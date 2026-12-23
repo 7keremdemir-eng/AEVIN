@@ -7,7 +7,7 @@ import type { PrankId, ReactionId } from './social';
 export type { ClientMessage, ClientNotice, ClientRequest } from '../server/core/messages';
 
 /** Uyumsuz istemciler (eski sekme) sayfayı yenilemeye yönlendirilir. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export interface AutoPrefs {
   /** Sıra gelince zarı kendiliğinden at. */
@@ -95,6 +95,13 @@ export interface DiceStats {
   passes: number;
 }
 
+/** Yarıda bırakılan maçın sonucu. */
+export interface Settlement {
+  /** Hiç oynanmadıysa null: maç sayılmaz. */
+  winner: Side | null;
+  score: [number, number];
+}
+
 /** Her oyun olayıyla birlikte gönderilen tam maç durumu (hamle geçmişi hariç). */
 export interface MatchView {
   id: string;
@@ -105,6 +112,10 @@ export interface MatchView {
   startedAt: number;
   winner: Side | null;
   endReason: EndReason | null;
+  /** Maçı yarıda bırakan taraf. */
+  quitter: Side | null;
+  /** Taraf 0 ya da taraf 1 maçı şimdi bırakırsa ne olur? */
+  ifLeft: [Settlement, Settlement];
   /** Hamle süresinin dolacağı an (sunucu saati); süresizde null. */
   turnEndsAt: number | null;
   paused: boolean;

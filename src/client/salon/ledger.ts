@@ -1,5 +1,7 @@
 import { MemoryStore } from '../../server/store/memory-store';
-import type { MatchRecord, UserRecord } from '../../server/store/store';
+import { applyMatch } from '../../server/store/standing';
+import { type MatchRecord, newUser, type UserRecord } from '../../server/store/store';
+import { other } from '../../shared/engine';
 
 /** Kıraathanenin defteri: herkesin tarayıcısında bir kopyası durur. */
 export interface Ledger {
@@ -21,6 +23,20 @@ const ahead = (a: UserRecord, b: UserRecord): number => a.matches - b.matches ||
 
 const sameExceptSeen = (a: UserRecord, b: UserRecord): boolean =>
   JSON.stringify({ ...a, lastSeen: 0 }) === JSON.stringify({ ...b, lastSeen: 0 });
+
+/** Oyuncunun hiç maç yapmamış hâli; maç kaydından hesaplanamayan sayaçlar kalır. */
+const unplayed = (user: UserRecord): UserRecord => {
+  const { id, name, avatar, createdAt, lastSeen, gamesWon, gamesLost, rolls, pips, doubles, sixes } = user;
+  const fresh = newUser(id, name, avatar, createdAt);
+  return { ...fresh, lastSeen, gamesWon, gamesLost, rolls, pips, doubles, sixes };
+};
+
+/** İlk sürüm, maçı yarıda bırakanı önde olsa bile yenik yazıyordu. */
+const misjudged = ({ winner, score, replay }: MatchRecord): boolean => {
+  // O sürümde 0 puanla saklanan yarım oyun, kalkmayanın hakkıdır.
+  const open = replay?.games.some((game) => game.result.points === 0) ? 1 : 0;
+  return score[other(winner)] > score[winner] + open;
+};
 
 const isLedger = (data: unknown): data is Ledger => {
   const { users, tokens, matches, values } = (data ?? {}) as Partial<Ledger>;
@@ -143,8 +159,32 @@ export class LedgerStore extends MemoryStore {
       this.stamps.set(key, at);
       news = true;
     }
-    if (news) this.persist();
+    if (news) {
+      this.recount();
+      this.persist();
+    }
     return news;
+  }
+
+  /**
+   * Sıralamayı maçlardan baştan hesaplar: ayrı akşamların defterleri birleşince ya da
+   * yanlış yazılmış bir sonuç düzelince puanlar da ona uyar.
+   */
+  private recount(): void {
+    for (const match of this.matches) if (misjudged(match)) match.winner = other(match.winner);
+    const users = new Map([...this.users].map(([id, user]) => [id, unplayed(user)]));
+    const ranked = this.matches.filter((match) => match.ranked);
+    const rated = ranked.flatMap((match) => {
+      const [a, b] = match.players.map(({ id }) => users.get(id));
+      if (!a || !b) return [];
+      const ratingBefore: [number, number] = [a.rating, b.rating];
+      return { match, rating: { ratingBefore, ratingChange: applyMatch([a, b], match) } };
+    });
+    // Eski maçları silinmiş ya da henüz gelmemiş biri varsa eldeki puanlar geçerlidir.
+    if (rated.length < ranked.length) return;
+    for (const [id, { matches }] of this.users) if (users.get(id)!.matches < matches) return;
+    for (const { match, rating } of rated) Object.assign(match, rating);
+    this.users = users;
   }
 
   /** Bizde olup `other` defterinde olmayanlar. */

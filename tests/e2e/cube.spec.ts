@@ -3,7 +3,7 @@ import { other } from '../../src/shared/engine';
 import { RULESETS } from '../../src/shared/options';
 import { playUntil, seatTwo } from './player';
 
-test('küp katlanır, pes edilir, maç terk edilir; kalan oyuncu yeni rakip çağırabilir', async ({
+test('küp katlanır, pes edilir; önde olan kalksa da maç onundur, kalkmayan yeni rakip çağırır', async ({
   browser,
 }) => {
   const { a, b } = await seatTwo(browser, {
@@ -43,13 +43,15 @@ test('küp katlanır, pes edilir, maç terk edilir; kalan oyuncu yeni rakip ça�
   expect(next.score[other(turn)]).toBe(2);
 
   await me.until((now) => now.no === 2);
-  await me.button('Diğer').click();
-  await me.page.getByRole('menuitem', { name: 'Masadan ayrıl' }).click();
-  await me.button('Maçı bırak').click();
+  await rival.button('Diğer').click();
+  await rival.page.getByRole('menuitem', { name: 'Masadan ayrıl' }).click();
+  await expect(rival.page.getByText('Maçı şimdi bitirirsen maç 2-0 senin olur.')).toBeVisible();
+  await rival.button('Maçı bitir').click();
   await expect(rival.page.getByRole('heading', { name: 'Maç senin!' })).toBeVisible();
-  await expect(rival.page.getByText(`${me.name} masayı terk etti.`)).toBeVisible();
+  await expect(me.page.getByRole('heading', { name: 'Bu maç onun oldu' })).toBeVisible();
+  await expect(me.page.getByText('Maç yarım kaldı, önde olan kazandı.')).toBeVisible();
   await expect(
-    rival.page.getByText(`${me.name} masayı bıraktı, maç ${rival.name} adına yazıldı`),
+    rival.page.getByText(`${rival.name} masayı bıraktı, maç 2-0 ${rival.name} adına yazıldı`),
   ).toBeVisible();
 
   // Rakip kalkınca sonuç kartı kaybolmaz, yeni rakip çağırmayı önerir.

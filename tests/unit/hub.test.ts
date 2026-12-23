@@ -7,10 +7,11 @@ import {
   encodeBoard,
   isValidBoard,
   legalMoves,
+  other,
   type Side,
 } from '../../src/shared/engine';
 import { RULESETS } from '../../src/shared/options';
-import type { Profile, Replay } from '../../src/shared/protocol';
+import type { LeaderRow, Profile, Replay } from '../../src/shared/protocol';
 import { board } from './helpers';
 import { type Client, World } from './world';
 
@@ -42,6 +43,21 @@ function playTurn(by: (s: Side) => Client) {
     player.send({ t: 'move', from: move.from, die: move.die, cid: i });
   }
   if (player.match.game.phase === 'move') player.send({ t: 'commit' });
+}
+
+/** `side`, son pulunu toplayıp süren oyunu mars yapar. */
+function winByMars(world: World, { by, code }: { by(s: Side): Client; code: string }, side: Side) {
+  const last = board({ 1: 1 }, { 13: 15 });
+  const flipped = board({ 13: 15 }, { 1: 1 });
+  world.hub.roomByCode(code)!.arrange({
+    phase: 'roll',
+    turn: side,
+    board: encodeBoard(side === 0 ? last : flipped),
+  });
+  by(side).send({ t: 'roll' });
+  const g = by(side).match.game;
+  if (g.phase === 'move') by(side).send({ t: 'move', from: 1, die: g.left[0]!, cid: 1 });
+  world.advance(2500);
 }
 
 describe('oda ve davet', () => {
@@ -114,11 +130,11 @@ describe('oda ve davet', () => {
     const a = world.player('Kerem');
     const b = world.player('Ali');
     for (const visibility of ['private', 'public'] as const) {
-      const code = a.create({ visibility });
+      const code = a.create({ visibility, target: 1 });
       b.enter(code);
       b.sit();
-      world.advance(3000);
-      b.send({ t: 'forfeit' });
+      world.advance(20_000);
+      b.send({ t: 'resign', kind: 'gammon' });
       world.advance(1000);
       a.send({ t: 'room.exit' });
       b.send({ t: 'room.exit' });
@@ -127,7 +143,7 @@ describe('oda ve davet', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       winner: 0,
-      reason: 'left',
+      reason: 'resign',
       players: [{ name: 'Kerem' }, { name: 'Ali' }],
     });
     world.restart();
@@ -196,20 +212,7 @@ describe('oyun akışı', () => {
   it('mars 2 puan yazar, maç hedefe ulaşınca biter ve puanlar işlenir', () => {
     const world = new World();
     const { a, b, by, code } = seat(world, { target: 3 });
-    const winning = (side: Side) => {
-      const last = board({ 1: 1 }, { 13: 15 });
-      const flipped = board({ 13: 15 }, { 1: 1 });
-      world.hub.roomByCode(code)!.arrange({
-        phase: 'roll',
-        turn: side,
-        board: encodeBoard(side === 0 ? last : flipped),
-      });
-      by(side).send({ t: 'roll' });
-      const g = by(side).match.game;
-      if (g.phase === 'move') by(side).send({ t: 'move', from: 1, die: g.left[0]!, cid: 1 });
-      world.advance(2500);
-    };
-    winning(0);
+    winByMars(world, { by, code }, 0);
     expect(a.match.score).toEqual([2, 0]);
     expect(a.match.games[0]!.result).toMatchObject({ kind: 'gammon', points: 2, winner: 0 });
     expect(a.match.fair.server).toBeNull();
@@ -217,7 +220,7 @@ describe('oyun akışı', () => {
     b.send({ t: 'ready', seed: 'cd'.repeat(16) });
     // Türk usulünde kazanan başlar.
     expect(a.match.game).toMatchObject({ no: 2, phase: 'roll', turn: 0 });
-    winning(0);
+    winByMars(world, { by, code }, 0);
     expect(a.match).toMatchObject({ winner: 0, score: [4, 0], endReason: 'normal' });
     expect(a.room.status).toBe('finished');
     const [up, down] = a.match.ratingChange!;
@@ -329,22 +332,25 @@ describe('katlama küpü', () => {
   });
 });
 
-describe('süre, kopma ve terk', () => {
-  it('süre dolunca el sistem tarafından oynanır, üçüncüde maç kaybedilir', () => {
+describe('süre ve kopma', () => {
+  it('süre dolunca el sistem tarafından oynanır, üçüncüde maç bırakılmış sayılır', () => {
     const world = new World();
     const { a, b } = seat(world, { turnSeconds: 30 });
     for (const p of [a, b]) p.send({ t: 'auto', auto: manual });
     world.advance(34_000);
     expect(a.all('g').some((m) => m.ev.k === 'timeout' && m.ev.count === 1)).toBe(true);
     world.advance(400_000);
-    expect(a.match.endReason).toBe('timeout');
+    const { endReason, quitter, winner } = a.match;
+    expect(endReason).toBe('timeout');
+    expect(winner).toBe(other(quitter!));
+    expect(a.last('chat')!.msg.text).toMatch(/süreyi üç kez doldurdu, maç [12]-0 (Kerem|Ali) adına yazıldı$/);
     expect(world.errors).toEqual([]);
   });
 
   it('kopan oyuncu kaldığı yerden devam eder; çok beklerse rakip galibiyeti alabilir', () => {
     const world = new World();
     const { a, b, by, code } = seat(world);
-    playTurn(by);
+    for (let i = 0; i < 2; i++) playTurn(by);
     b.drop();
     expect(a.room.seats[1]).toMatchObject({ connected: false });
     a.send({ t: 'claim' });
@@ -356,7 +362,7 @@ describe('süre, kopma ve terk', () => {
     b.drop();
     world.advance(CLAIM_AFTER + 1);
     a.send({ t: 'claim' });
-    expect(a.match).toMatchObject({ winner: 0, endReason: 'left' });
+    expect(a.match).toMatchObject({ winner: 0, endReason: 'left', quitter: 1, score: [1, 0] });
   });
 
   it('sunucu yeniden başlasa da maç, zarlar ve puan kaldığı yerden sürer', () => {
@@ -395,7 +401,7 @@ describe('süre, kopma ve terk', () => {
     expect(a.match.turnEndsAt! - world.time).toBeGreaterThan(20_000);
   });
 
-  it('terk eden maçı kaybeder; mars ihtimali varken pes etmek rakibin onayına bağlıdır', () => {
+  it('mars ihtimali varken pes etmek rakibin onayına bağlıdır', () => {
     const world = new World();
     const { a, b } = seat(world);
     a.send({ t: 'resign', kind: 'single' });
@@ -404,9 +410,99 @@ describe('süre, kopma ve terk', () => {
     expect(b.match.resignOffer).toBeNull();
     a.send({ t: 'resign', kind: 'gammon' });
     expect(b.match.score).toEqual([0, 2]);
-    b.send({ t: 'forfeit' });
-    expect(a.match).toMatchObject({ winner: 0, endReason: 'left' });
-    expect(a.last('chat')!.msg.text).toMatch(/^Ali masayı bıraktı, maç Kerem adına yazıldı$/);
+    // Hiç el oynanmadan verilen oyun da maçın bir oyunudur.
+    for (const p of [a, b]) p.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    expect(b.match).toMatchObject({ game: { no: 2 }, games: [{ no: 1, turns: 0 }] });
+  });
+});
+
+describe('yarım kalan maç', () => {
+  /** Masada söylenen sonuçla gerçekleşen aynı olmalı. */
+  function leave(client: Client, side: Side) {
+    const said = client.match.ifLeft[side];
+    client.send({ t: 'forfeit' });
+    const { winner, score, quitter, endReason, ratingChange } = client.match;
+    expect({ quitter, endReason, score }).toEqual({ quitter: side, endReason: 'left', score: said.score });
+    if (said.winner === null) expect(ratingChange).toBeNull();
+    else expect(winner).toBe(said.winner);
+  }
+
+  const standings = (client: Client) =>
+    client
+      .request<LeaderRow[]>({ t: 'leaderboard', period: 'all' })
+      .map((r) => `${r.name} ${r.rating} ${r.wins}-${r.losses}`);
+
+  it('önde olan kazanır, masadan kalkan kendisi olsa da', () => {
+    // Gerçek bir maçtan: ilk oyun mars bitti, ikincisi kendiliğinden başladı, kazanan kalktı.
+    const world = new World();
+    const { a, b, by, code } = seat(world, { target: 3 });
+    a.send({ t: 'auto', auto: { ...auto, forced: false } });
+    winByMars(world, { by, code }, 0);
+    world.advance(17_000);
+    expect(a.match.game).toMatchObject({ no: 2, turn: 0, turnNo: 0, phase: 'move' });
+    leave(a, 0);
+    expect(b.match).toMatchObject({ winner: 0, score: [2, 0], ratingChange: [14.1, -14.1] });
+    expect(a.last('chat')!.msg.text).toBe('Kerem masayı bıraktı, maç 2-0 Kerem adına yazıldı');
+    expect(standings(b)).toEqual(['Kerem 1514 1-0', 'Ali 1486 0-1']);
+    const profile = b.request<Profile>({ t: 'profile', user: a.id });
+    expect(profile).toMatchObject({ position: 1, wins: 1, gamesWon: 1, gamesLost: 0, streak: 1 });
+    expect(b.request<Replay>({ t: 'replay', match: profile.matches[0]!.id }).games).toHaveLength(1);
+    expect(world.errors).toEqual([]);
+  });
+
+  it('oynadığı yarım oyun kalkanın aleyhine yazılır, eşitlikte kalkan kaybeder', () => {
+    const world = new World();
+    const { a, b, by } = seat(world, { target: 5 });
+    b.send({ t: 'resign', kind: 'gammon' });
+    for (const p of [a, b]) p.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    for (let i = 0; i < 4; i++) playTurn(by);
+    // 2-0 öndeyken kalksa 2-1 kazanır; bir sayı daha verince 2-2 olur.
+    expect(a.match.ifLeft[0]).toEqual({ winner: 0, score: [2, 1] });
+    a.send({ t: 'resign', kind: 'single' });
+    b.send({ t: 'resign.answer', accept: true });
+    for (const p of [a, b]) p.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    for (let i = 0; i < 4; i++) playTurn(by);
+    leave(a, 0);
+    expect(a.match).toMatchObject({ winner: 1, score: [2, 2] });
+    expect(standings(a)[0]).toBe('Ali 1514 1-0');
+  });
+
+  it('mars olmak üzere kaçan iki sayı verir', () => {
+    const world = new World();
+    const { a, b, by, code } = seat(world, { target: 5 });
+    b.send({ t: 'resign', kind: 'gammon' });
+    for (const p of [a, b]) p.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    for (let i = 0; i < 2; i++) playTurn(by);
+    const lost = encodeBoard(board({ 24: 2, 13: 13 }, { 1: 2, 2: 2 }));
+    world.hub.roomByCode(code)!.arrange({ phase: 'roll', turn: 0, board: lost, start: lost });
+    leave(a, 0);
+    expect(a.match).toMatchObject({ winner: 1, score: [2, 2] });
+    expect(a.match.games.at(-1)!.result).toMatchObject({ winner: 1, kind: 'gammon', points: 2 });
+  });
+
+  it('hiç oynanmadan bırakılan maç sayılmaz', () => {
+    const world = new World();
+    const { a, b, by } = seat(world);
+    const starter = a.match.game.turn;
+    playTurn(by);
+    leave(by(other(starter)), other(starter));
+    expect(a.last('chat')!.msg.text).toMatch(/masayı bıraktı, maç sayılmadı$/);
+    expect(standings(b)).toEqual([]);
+    expect(b.request<Profile>({ t: 'profile', user: a.id }).matches).toEqual([]);
+  });
+
+  it('iki oyuncu da dönmezse masa kapanırken önde olan kazanır', () => {
+    const world = new World();
+    const c = world.player('Bakan');
+    const { a, b, by, code } = seat(world, { target: 3 });
+    winByMars(world, { by, code }, 1);
+    for (const p of [a, b]) p.drop();
+    world.advance(47 * 3_600_000);
+    expect(standings(c)).toEqual([]);
+    world.advance(2 * 3_600_000);
+    expect(standings(c)).toEqual(['Ali 1514 1-0', 'Kerem 1486 0-1']);
+    expect(world.hub.roomByCode(code)).toBeNull();
+    expect(world.errors).toEqual([]);
   });
 });
 

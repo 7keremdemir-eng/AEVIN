@@ -4,7 +4,6 @@ import './styles/lobby.css';
 import './styles/room.css';
 import './styles/pages.css';
 import { createRoot } from 'react-dom/client';
-import { PROTOCOL_VERSION } from '../shared/protocol';
 import { App } from './app';
 import { asset } from './base';
 import { savedToken, startClient } from './client';
@@ -16,15 +15,16 @@ for (const event of ['pointerdown', 'keydown'] as const)
 
 const root = createRoot(document.getElementById('root')!);
 if (import.meta.env.MODE === 'pages') {
-  const [{ Salon }, { useHashLocation }] = await Promise.all([
+  const [{ Salon }, { salonName }, { useHashLocation }] = await Promise.all([
     import('./salon/salon'),
+    import('./salon/relay'),
     import('wouter/use-hash-location'),
   ]);
   // Buluşma yeri adresten türer; aynı sayfanın farklı yazılışları ayrı yer sayılmasın.
   const site = `${location.host}${location.pathname}`.replace(/index\.html$/, '').toLowerCase();
   const relays = localStorage.getItem('tavla.aktarici')?.split(',');
   const salon = new Salon({
-    name: `${site} ${PROTOCOL_VERSION}`,
+    name: salonName(site),
     ...(relays && { relays }),
     token: savedToken,
     onSolo: (solo) => useApp.setState({ solo }),

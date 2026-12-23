@@ -214,6 +214,63 @@ describe('defter', () => {
     expect(a.merge(copy(b.ledger()), false)).toBe(false);
   });
 
+  /** İlk sürümün yanlış yazdığı maç: 2-0 öndeki Ali kalkınca galibiyet Ece'ye gitmişti. */
+  const misjudged = () => {
+    const wrong = match('m1', 5000);
+    Object.assign(wrong, { target: 3, reason: 'left', winner: 1, score: [2, 0], gammons: [1, 0] });
+    Object.assign(wrong, { ratingChange: [-17.3, 17.3] });
+    const lost = { rating: 1482.7, losses: 1, streak: -1 };
+    const won = { rating: 1517.3, bestRating: 1517.3, wins: 1, streak: 1, bestStreak: 1 };
+    const both = { matches: 1, experience: 3, rolls: 14 };
+    return {
+      users: [
+        player('ali', { ...both, ...lost, gammonsWon: 1 }),
+        player('ece', { ...both, ...won, gammonsLost: 1 }),
+      ],
+      tokens: [],
+      matches: [wrong],
+      values: [],
+    } satisfies Ledger;
+  };
+
+  test('ilk sürümün yanlış yazdığı sonuç düzelir, eski kopyayla birleşince geri gelmez', () => {
+    const storage = disk();
+    storage.setItem('tavla.defter', JSON.stringify(misjudged()));
+    const store = new LedgerStore(storage);
+    const check = () => {
+      expect(store.leaders(10).map(({ id, rating, wins, losses }) => [id, rating, wins, losses])).toEqual([
+        ['ali', 1514.1, 1, 0],
+        ['ece', 1485.9, 0, 1],
+      ]);
+      expect(store.getUser('ali')).toMatchObject({ streak: 1, bestStreak: 1, gammonsWon: 1, rolls: 14 });
+      expect(store.getUser('ece')).toMatchObject({ bestRating: 1500, streak: -1, bestStreak: 0 });
+      expect(store.getMatch('m1')).toMatchObject({ winner: 0, ratingChange: [14.1, -14.1] });
+      expect(store.headToHead('ali', 'ece')).toEqual([1, 0]);
+    };
+    check();
+    // Sekmesini yenilememiş arkadaşın kaydı daha geç tarihli olabilir.
+    const old = misjudged();
+    for (const user of old.users) user.lastSeen = 9000;
+    store.merge(old, true);
+    check();
+    expect(new LedgerStore(storage).getUser('ali')!.rating).toBe(1514.1);
+  });
+
+  test('ayrı akşamların maçları birleşince puanlar ikisini de sayar', () => {
+    const evening = (id: string, at: number) => {
+      const store = new LedgerStore(disk());
+      for (const name of ['ali', 'ece']) store.saveUser(player(name, { matches: 1 }));
+      store.addMatch(match(id, at));
+      return copy(store.ledger());
+    };
+    const store = new LedgerStore(disk());
+    store.merge(evening('m2', 9000), false);
+    store.merge(evening('m1', 5000), false);
+    expect(store.getUser('ali')).toMatchObject({ matches: 2, wins: 2, streak: 2 });
+    expect(store.ratingHistory('ali', 5).map((point) => point.rating)).toEqual([1510, 1519.9]);
+    expect(store.getUser('ali')!.rating).toBe(1519.9);
+  });
+
   test('eşit kayıtta ev sahibinin yazdığı ad geçerlidir', () => {
     const mine = new LedgerStore(disk());
     mine.saveUser(player('ali', { name: 'Eski' }));

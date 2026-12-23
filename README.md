@@ -13,7 +13,7 @@ Arkadaşlarınla tarayıcıda canlı oynanan tavla. Oda kur, linki gönder; arka
 - **Otomatikler:** Oto zar, oto toplama, tek seçenekli eli kendiliğinden oynama.
 - **Puan sistemi:** Genel, aylık ve haftalık skor tablosu, oyuncu profili, maç tekrarı.
 - **Muhabbet:** Sohbet, emoji, hazır laflar ve on şaka: domates, terlik, çay, nazar…
-- **Kopma:** Sayfa kapansa da maç durur, dönen kaldığı yerden sürdürür.
+- **Kopma:** Sayfa kapansa da maç durur, dönen kaldığı yerden sürdürür. Yarım kalan maçı önde olan kazanır.
 - **Zar raporu:** Zarlar maçtan önce kilitlenen bir sayıdan üretilir; maç bitince herkes kendi tarayıcısında doğrulayabilir.
 - **Bot:** Kimse yoksa üç seviyede rakip ve ipucu düğmesi.
 

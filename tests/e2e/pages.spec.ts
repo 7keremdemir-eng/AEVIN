@@ -6,8 +6,10 @@ test('biten maç tekrar izlenir; profilde, skor tablosunda ve lobide görünür'
   const end = await playUntil([a, b], (now) => now.turnNo >= 3 && now.phase === 'roll');
   await a.button('Diğer').click();
   await a.page.getByRole('menuitem', { name: 'Masadan ayrıl' }).click();
-  await a.button('Maçı bırak').click();
+  await expect(a.page.getByText('bu oyun rakibine yazılır, maçı 1-0 rakibin kazanır.')).toBeVisible();
+  await a.button('Maçı bitir').click();
   await expect(b.page.getByRole('heading', { name: 'Maç senin!' })).toBeVisible();
+  await expect(b.page.getByText(`${a.name} masayı terk etti.`)).toBeVisible();
 
   // Tekrar: son ele gidince tahta maçın bittiği andaki gibi.
   await b.page.getByRole('link', { name: 'Tekrarını izle' }).click();

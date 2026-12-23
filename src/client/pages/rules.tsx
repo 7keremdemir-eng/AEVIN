@@ -62,6 +62,15 @@ export default function RulesPage() {
         </section>
 
         <section>
+          <h2>Maç</h2>
+          <p>
+            Maçı, odayı kurarken seçilen puana ilk ulaşan kazanır; o puana varılana kadar yeni oyun başlar.
+            Maç yarım kalırsa önde olan kazanır. Masadan kalkanın oynadığı yarım oyun rakibine yazılır,
+            eşitlikte kalkan kaybeder.
+          </p>
+        </section>
+
+        <section>
           <h2>Türk usulü ile uluslararası arasındaki farklar</h2>
           <div className="table-scroll">
             <table className="compare">

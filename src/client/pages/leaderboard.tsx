@@ -105,6 +105,7 @@ function Explainer() {
         Tavlada şansın payı büyük olduğu için kısa maçın puanı küçük, uzun maçınki büyüktür. Dostluk ve bot
         maçları tabloya işlemez.
       </p>
+      <p>Yarım kalan maçı önde olan kazanır, puanı da oynandığı kadar olur.</p>
       <h3>Unvanlar</h3>
       <ul className="ranks">
         {RANKS.map(({ name, min }, i) => (

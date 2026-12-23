@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PUBLIC_RELAYS, Relay } from '../../src/client/salon/relay';
-import { PROTOCOL_VERSION } from '../../src/shared/protocol';
+import { PUBLIC_RELAYS, Relay, salonName } from '../../src/client/salon/relay';
 import { Player, playUntil, uniqueName } from './player';
 
 /**
@@ -12,23 +11,32 @@ const REAL = !!process.env.E2E_REAL_RELAYS;
 const relays = (test: string, broker = (url: string) => url): string | undefined =>
   REAL ? undefined : broker(`ws://localhost:${port}/aktarici/${uniqueName(test).replace(' ', '-')}`);
 
-// Ücretsiz aktarıcılarda iz bırakma: saklanan kayıtları sil.
-test.afterAll(async () => {
-  if (!REAL) return;
-  const cleaner = new Relay({
-    urls: PUBLIC_RELAYS,
-    name: `localhost:${port}/tavla/ ${PROTOCOL_VERSION}`,
-    clientId: `temizlik-${port}`,
-    topics: ['ev', 'defter', 'oda/+'],
+/** Testin kendisi de kıraathaneyi dinleyip oraya yazabilir. */
+const visitor = (
+  urls: string[],
+  clientId: string,
+  topics: string[],
+  onMessage: (topic: string, data: unknown) => void,
+) =>
+  new Relay({
+    urls,
+    name: salonName(`localhost:${port}/tavla/`),
+    clientId,
+    topics,
     will: { topic: 'salon', data: null },
     later: (ms, run) => {
       const timer = setTimeout(run, ms);
       return () => clearTimeout(timer);
     },
     onLink: () => {},
-    onMessage: (topic, data) => {
-      if (data !== undefined) cleaner.forget(topic);
-    },
+    onMessage,
+  });
+
+// Ücretsiz aktarıcılarda iz bırakma: saklanan kayıtları sil.
+test.afterAll(async () => {
+  if (!REAL) return;
+  const cleaner = visitor(PUBLIC_RELAYS, `temizlik-${port}`, ['ev', 'defter', 'oda/+'], (topic, data) => {
+    if (data !== undefined) cleaner.forget(topic);
   });
   await cleaner.start();
   await new Promise((resolve) => setTimeout(resolve, 6000));
@@ -139,4 +147,24 @@ test('aktarıcı yoksa bota karşı oynanır, gelince arkadaşlara bağlanılır
   await expect(notice).toBeHidden({ timeout: 25_000 });
   await b.joinByLink(link);
   await Promise.all([a, b].map((p) => p.until(playing)));
+});
+
+test('masaları eski sürümde kalmış bir sekme yürütüyorsa yeni açılan üstlenir', async ({ browser }) => {
+  const relay = relays('eski')!;
+  // İlk sürüm, duyurusuna sürümünü yazmıyordu.
+  const old = { id: 'eski-sekme', epoch: 7, since: Date.now(), ready: true };
+  const hosts: { v?: number; id: string; epoch: number }[] = [];
+  const tab = visitor([relay], old.id, ['salon'], (_topic, data) => {
+    const note = data as { t: string; v?: number; id: string; epoch: number };
+    if (note.t === 'who') tab.send('salon', { t: 'host', ...old });
+    if (note.t === 'host' && note.id !== old.id) hosts.push(note);
+  });
+  await tab.start();
+  await expect.poll(() => tab.online).toBe(true);
+
+  const a = await Player.open(browser, 'Kerem', { relays: relay });
+  await a.enterLobby();
+  expect(hosts[0]).toMatchObject({ v: 2, epoch: 8 });
+  await expect(a.page.getByText('Yeni sürüm hazır')).toBeHidden();
+  await a.createRoom('1');
 });

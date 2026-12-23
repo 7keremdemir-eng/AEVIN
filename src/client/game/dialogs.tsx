@@ -1,8 +1,9 @@
 import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { commitment, diceAt } from '../../shared/engine';
+import { commitment, diceAt, other, type Side } from '../../shared/engine';
 import { kindValue, WIN_LABELS, type WinKind } from '../../shared/game';
+import type { MatchView } from '../../shared/protocol';
 import { Button, Dialog, Segmented } from '../ui/kit';
 import { DieFace } from './panel';
 import { StatsTable } from './result';
@@ -17,9 +18,28 @@ export function RoomDialogs({ open, onClose }: { open: RoomDialog; onClose(): vo
   return null;
 }
 
+/** Maçı şimdi bitirirsem ne olur? */
+function IfLeft({ match: { score, ifLeft }, seat }: { match: MatchView; seat: Side }) {
+  const { winner, score: end } = ifLeft[seat];
+  if (winner === null) return <p>Maçı şimdi bitirirsen sayılmaz, çünkü henüz hiç oynamadın.</p>;
+  const rival = other(seat);
+  const points = <strong className="num">{`${end[winner]}-${end[other(winner)]}`}</strong>;
+  let outcome = <>maçı {points} rakibin kazanır.</>;
+  if (winner === seat) outcome = <>maç {points} senin olur.</>;
+  else if (end[seat] === end[rival]) outcome = <>skor {points} eşit kalır ve maçı rakibin kazanır.</>;
+  return (
+    <p>
+      Maçı şimdi bitirirsen {end[rival] > score[rival] && 'bu oyun rakibine yazılır, '}
+      {outcome}
+    </p>
+  );
+}
+
 /** Maç sürerken masadan ayrılmak isteyene ne olacağını söyler. */
 function LeaveDialog({ onClose }: { onClose(): void }) {
   const [, navigate] = useLocation();
+  const match = useTable((s) => s.match);
+  const seat = useSeat();
   return (
     <Dialog
       title="Maç sürüyor"
@@ -33,7 +53,7 @@ function LeaveDialog({ onClose }: { onClose(): void }) {
               onClose();
             }}
           >
-            Maçı bırak
+            Maçı bitir
           </Button>
           <Button onClick={() => navigate('/')}>Lobiye çık</Button>
           <Button variant="primary" onClick={onClose}>
@@ -42,11 +62,11 @@ function LeaveDialog({ onClose }: { onClose(): void }) {
         </>
       }
     >
+      {match && seat !== null && <IfLeft match={match} seat={seat} />}
       <p>
-        Lobiye çıkarsan yerin durur, istediğinde dönebilirsin. Ama bir dakikadan uzun yok olursan rakibin
-        galibiyeti isteyebilir.
+        Lobiye çıkarsan yerin durur, istediğinde dönebilirsin. Ama bir dakikadan uzun yok olursan rakibin maçı
+        bitirebilir.
       </p>
-      <p className="muted">Maçı bırakırsan maçı rakibin kazanır.</p>
     </Dialog>
   );
 }

@@ -41,6 +41,7 @@ import type {
   RoomView,
   SeatView,
   ServerMessage,
+  Settlement,
 } from '../../shared/protocol';
 import { DEFAULT_AUTO } from '../../shared/protocol';
 import { BOT_LINES, BOTS } from './bots';
@@ -59,7 +60,7 @@ export const PACE = {
 
 /** Rakip bu kadar süre yoksa kalan oyuncu galibiyeti isteyebilir. */
 export const CLAIM_AFTER = 60_000;
-/** Üst üste bu kadar kez süresini dolduran oyuncu maçı kaybeder. */
+/** Üst üste bu kadar kez süresini dolduran oyuncu maçı bırakmış sayılır. */
 export const MAX_TIMEOUTS = 3;
 const CHAT_KEEP = 100;
 
@@ -81,6 +82,8 @@ interface Match {
   startedAt: number;
   winner: Side | null;
   endReason: EndReason | null;
+  /** Maçı yarıda bırakan taraf. */
+  quitter?: Side;
   lastWinner: Side | null;
   crawfordPlayed: boolean;
   fair: { server: string; commit: string; client: string };
@@ -128,6 +131,27 @@ export interface RoomHost {
 }
 
 export class RoomError extends Error {}
+
+/**
+ * `quitter` maçı şimdi bırakırsa: bir el olsun oynadığı oyun rakibine yazılır
+ * (mars daha olasıysa mars), sonra önde olan kazanır. Eşitlikte bırakan kaybeder.
+ */
+function settle({ score, game }: Match, quitter: Side) {
+  const rival = other(quitter);
+  let kind: WinKind = 'single';
+  let points = 0;
+  if (game.phase !== 'over' && game.log.some((entry) => entry.s === quitter)) {
+    const odds = evaluate(decodeBoard(game.start), game.turn);
+    const [loss, mars] = quitter === game.turn ? [1 - odds.win, odds.loseGammon] : [odds.win, odds.winGammon];
+    if (mars > loss / 2) kind = 'gammon';
+    points = kindValue(kind) * game.cube;
+  }
+  const final: [number, number] = [...score];
+  final[rival] += points;
+  const winner = final[quitter] > final[rival] ? quitter : rival;
+  const outcome: Settlement = { winner: final[winner] > 0 ? winner : null, score: final };
+  return { outcome, kind, points };
+}
 
 const emptyStats = (): DiceStats => ({ rolls: 0, pips: 0, doubles: 0, sixes: 0, hits: 0, passes: 0 });
 
@@ -298,6 +322,8 @@ export class Room {
       startedAt: match.startedAt,
       winner: match.winner,
       endReason: match.endReason,
+      quitter: match.quitter ?? null,
+      ifLeft: [settle(match, 0).outcome, settle(match, 1).outcome],
       turnEndsAt: match.turnEndsAt,
       paused: match.pausedAt !== null,
       resignOffer: match.resignOffer,
@@ -784,60 +810,72 @@ export class Room {
     else this.emit({ k: 'refuse', side });
   }
 
-  /** Maçı tamamen bırakır; rakip maçı kazanır. */
+  /** Maçı yarıda bırakır. */
   forfeit(userId: string): void {
     const { side } = this.require(userId);
-    this.finishMatch(other(side), 'left');
+    this.cutShort(side, 'left');
   }
 
-  /** Rakip uzun süredir yoksa galibiyeti almak. */
+  /** Uzun süredir dönmeyen rakip maçı bırakmış sayılır. */
   claim(userId: string): void {
     const { side } = this.require(userId);
     const away = this.state.seats[other(side)]?.awaySince;
     if (away == null || this.host.now() - away < CLAIM_AFTER)
       throw new RoomError('Rakibin dönmesi için biraz daha beklemelisin.');
-    this.finishMatch(side, 'left');
+    this.cutShort(other(side), 'left');
+  }
+
+  /** İki oyuncu da dönmedi: süren oyun sayılmaz, maçı önde olan kazanır. */
+  abandon(): void {
+    const { score, game } = this.state.match!;
+    if (score[0] === score[1]) return;
+    const winner = score[0] > score[1] ? 0 : 1;
+    if (game.phase !== 'over') this.closeGame(winner, 'single', 0, 'left');
+    this.finishMatch(winner, 'left');
+  }
+
+  private cutShort(quitter: Side, reason: 'left' | 'timeout'): void {
+    const match = this.state.match!;
+    const { outcome, kind, points } = settle(match, quitter);
+    match.quitter = quitter;
+    if (match.game.phase !== 'over') this.closeGame(other(quitter), kind, points, reason);
+    this.finishMatch(outcome.winner ?? other(quitter), reason);
   }
 
   // -------------------------------------------------------------- bitiş
 
+  /** Süren oyunu kapatır, sayısını yazar. Sayısız kapanan oyun hiç oynanmamış gibidir. */
+  private closeGame(winner: Side, kind: WinKind, points: number, reason: EndReason): void {
+    const match = this.state.match!;
+    const { no, opening, turn, log } = match.game;
+    const result = { winner, kind, points, reason };
+    match.game.phase = 'over';
+    match.game.result = result;
+    if (points === 0) return;
+    match.score[winner] += points;
+    if (kind !== 'single') match.gammons[winner]++;
+    match.games.push({ no, opening, starter: log[0]?.s ?? turn, log, result });
+  }
+
   private finishGame(winner: Side, kind: WinKind, reason: EndReason): void {
     const match = this.state.match!;
-    const { game } = match;
-    const points = kindValue(kind) * game.cube;
-    game.phase = 'over';
-    game.result = { winner, kind, points, reason };
-    match.score[winner] += points;
+    this.closeGame(winner, kind, kindValue(kind) * match.game.cube, reason);
     match.lastWinner = winner;
     match.turnEndsAt = null;
     match.resignOffer = null;
-    if (kind !== 'single') match.gammons[winner]++;
-    this.archiveGame();
     this.auto = null;
     if (match.score[winner] >= match.target) {
       this.finishMatch(winner, reason);
       return;
     }
     match.nextGameAt = this.host.now() + PACE.nextGame;
-    this.emit({ k: 'over', result: game.result });
+    this.emit({ k: 'over', result: match.game.result! });
     this.emitMeta();
-  }
-
-  private archiveGame(): void {
-    const { game, games } = this.state.match!;
-    if (!game.result || game.log.length === 0) return;
-    const starter = game.log[0]!.s;
-    games.push({ no: game.no, opening: game.opening, starter, log: game.log, result: game.result });
   }
 
   private finishMatch(winner: Side, reason: EndReason): void {
     const { state } = this;
     const match = state.match!;
-    if (match.game.phase !== 'over') {
-      match.game.phase = 'over';
-      match.game.result = { winner, kind: 'single', points: 0, reason };
-      this.archiveGame();
-    }
     match.winner = winner;
     match.endReason = reason;
     match.turnEndsAt = null;
@@ -847,18 +885,22 @@ export class Room {
     this.auto = null;
     state.status = 'finished';
     for (const seat of state.seats) if (seat) seat.ready = seat.user.bot !== undefined;
-    match.ratingChange = this.host.finished(this, match);
+    // Bir oyunu bile oynanmamış maç sayılmaz.
+    const counts = match.score[winner] > 0;
+    if (counts) match.ratingChange = this.host.finished(this, match);
     this.h2h = null;
     this.emit({ k: 'over', result: match.game.result! });
-    const [taker, giver] = [winner, other(winner)].map((side) => state.seats[side]!.user.name);
+    const { quitter } = match;
+    const name = (side: Side) => state.seats[side]!.user.name;
+    const score = `${match.score[winner]}-${match.score[other(winner)]}`;
+    const why = reason === 'timeout' ? 'süreyi üç kez doldurdu' : 'masayı bıraktı';
     this.system(
-      reason === 'left'
-        ? `${giver} masayı bıraktı, maç ${taker} adına yazıldı`
-        : reason === 'timeout'
-          ? `${giver} süreyi üç kez doldurdu, maç ${taker} adına yazıldı`
-          : `${taker} maçı ${match.score[winner]}-${match.score[other(winner)]} kazandı`,
+      quitter === undefined
+        ? `${name(winner)} maçı ${score} kazandı`
+        : `${name(quitter)} ${why}, maç ${counts ? `${score} ${name(winner)} adına yazıldı` : 'sayılmadı'}`,
     );
     this.emitMeta();
+    if (!counts) return;
     this.botSays(winner, 'win', 0.9);
     this.botSays(other(winner), 'lose', 0.9);
   }
@@ -985,7 +1027,7 @@ export class Room {
     match.turnEndsAt = null;
     this.emit({ k: 'timeout', side, count: seat.timeouts });
     if (seat.timeouts >= MAX_TIMEOUTS) {
-      this.finishMatch(other(side), 'timeout');
+      this.cutShort(side, 'timeout');
       return;
     }
     if (game.phase === 'double') {

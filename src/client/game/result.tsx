@@ -107,8 +107,8 @@ function ScoreLine({
 const REASONS: Partial<Record<EndReason, (loser: string) => string>> = {
   resign: (loser) => `${loser} pes etti.`,
   drop: () => 'Katlama kabul edilmedi.',
-  timeout: (loser) => `${loser} üç kez süresini doldurdu.`,
-  left: (loser) => `${loser} masayı terk etti.`,
+  timeout: (quitter) => `${quitter} üç kez süresini doldurdu.`,
+  left: (quitter) => `${quitter} masayı terk etti.`,
 };
 
 function MatchResultCard({ room, final, onHide }: { room: RoomView; final: Final; onHide(): void }) {
@@ -118,18 +118,27 @@ function MatchResultCard({ room, final, onHide }: { room: RoomView; final: Final
   const loser = other(winner);
   const names: [string, string] = [players[0].name, players[1].name];
   const mars = match.games.filter((g) => g.result.winner === winner && g.result.kind !== 'single').length;
-  const reason = match.endReason && REASONS[match.endReason]?.(names[loser]);
+  const side = players[0].id === myId ? 0 : players[1].id === myId ? 1 : null;
+  const counts = match.score[winner] > 0;
+  let title = `${names[winner]} kazandı`;
+  if (!counts) title = 'Maç sayılmadı';
+  else if (side !== null) title = winner === side ? 'Maç senin!' : 'Bu maç onun oldu';
+  const reason =
+    counts && match.quitter === winner
+      ? 'Maç yarım kaldı, önde olan kazandı.'
+      : match.endReason && REASONS[match.endReason]?.(names[match.quitter ?? loser]);
   // Kart kapanana kadar oyunculardan biri kalkmış, yerine başkası oturmuş olabilir.
   const seated = (side: Side) => (room.seats[side]?.id === players[side].id ? room.seats[side] : null);
-  const side = players[0].id === myId ? 0 : players[1].id === myId ? 1 : null;
   const me = side === null ? null : seated(side);
   const rival = side === null ? null : seated(other(side));
   const canRematch = me !== null && rival !== null && room.status === 'finished';
   return (
-    <section className="result" data-won={side === null ? undefined : winner === side} aria-live="polite">
-      <h2>
-        {side === winner ? 'Maç senin!' : side === null ? `${names[winner]} kazandı` : 'Bu maç onun oldu'}
-      </h2>
+    <section
+      className="result"
+      data-won={counts && side !== null ? winner === side : undefined}
+      aria-live="polite"
+    >
+      <h2>{title}</h2>
       {(reason || mars > 0) && (
         <p className="muted">
           {reason} {mars > 0 && `${names[winner]} ${mars === 1 ? 'bir' : mars} mars yaptı.`}

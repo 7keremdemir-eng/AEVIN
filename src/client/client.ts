@@ -52,7 +52,8 @@ function receive(message: ServerMessage): void {
   switch (message.t) {
     case 'welcome':
       if (message.v !== PROTOCOL_VERSION) {
-        useApp.setState({ outdated: true });
+        // Pages'te masaları eski sürümde kalmış bir sekme yürütüyorsa birazdan bu sekme devralır.
+        if (!PAGES || message.v > PROTOCOL_VERSION) useApp.setState({ outdated: true });
         return;
       }
       // Anahtar artık geçerli değilse saklamayı bırak; yeni ad seçilince yenisi gelir.

@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { type Conn, Hub } from '../../server/core/hub';
+import { PROTOCOL_VERSION } from '../../shared/protocol';
 import type { Dial } from '../net/connection';
 import { type Ledger, LedgerStore } from './ledger';
 import { PUBLIC_RELAYS, Relay } from './relay';
@@ -9,6 +10,8 @@ import { type Frame, Wire } from './wire';
 
 /** Masaları yürüten tarayıcı. */
 interface Host {
+  /** Sekmedeki sürüm; ilk sürüm bunu yazmıyordu. */
+  v?: number;
   id: string;
   /** Her devirde büyür; büyük olan geçerlidir. */
   epoch: number;
@@ -63,7 +66,7 @@ interface Line {
 }
 
 export interface SalonOptions {
-  /** Aynı kıraathanede buluşacakların ortak adı: sitenin adresi. */
+  /** Aynı kıraathanede buluşacakların ortak adı. */
   name: string;
   relays?: string[];
   token(): string | undefined;
@@ -286,19 +289,27 @@ export class Salon {
       return;
     }
     if (this.role === 'host') this.handOver(note.id);
-    this.host = { id: note.id, epoch: note.epoch, since: note.since, ready: note.ready };
+    this.host = note;
     this.heard = Date.now();
     this.role = 'guest';
     if (changed) {
       this.claimAt = null;
       this.hangUp();
     }
+    // Masaları eski sürümde kalmış bir sekme yürütüyor: ekranı açık olan yeni sürüm devralsın.
+    if ((note.v ?? 1) < PROTOCOL_VERSION && !document.hidden && this.claimAt === null) this.planClaim(0);
     this.connect();
   }
 
   private async claim(): Promise<void> {
     this.claimAt = null;
-    const self: Host = { id: this.id, epoch: this.epoch + 1, since: Date.now(), ready: false };
+    const self: Host = {
+      v: PROTOCOL_VERSION,
+      id: this.id,
+      epoch: this.epoch + 1,
+      since: Date.now(),
+      ready: false,
+    };
     this.epoch = self.epoch;
     this.host = self;
     this.role = 'host';

@@ -13,6 +13,12 @@ export const PUBLIC_RELAYS = [
   'wss://broker.emqx.io:8084/mqtt#8',
 ];
 
+/**
+ * Bir sitenin kıraathanesi. Ad sürümle değişmez: yeni sekme, eskilerle ve
+ * aracılarda saklanan defterle aynı yerde buluşur.
+ */
+export const salonName = (site: string): string => `${site} 1`;
+
 export interface RelayOptions {
   urls: string[];
   /** Aynı adı kullananlar buluşur; konu öneki ve şifre bundan türer. */

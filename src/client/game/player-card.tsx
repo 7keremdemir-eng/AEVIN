@@ -7,7 +7,7 @@ import { useServerClock } from '../ui/hooks';
 import { Avatar, Button, Rank } from '../ui/kit';
 import { table, useSeat, useTable } from './table';
 
-/** Sunucudaki `CLAIM_AFTER` ile aynı: rakip bu kadar yoksa galibiyet istenebilir. */
+/** Sunucudaki `CLAIM_AFTER` ile aynı: rakip bu kadar yoksa maç bitirilebilir. */
 const CLAIM_AFTER = 60_000;
 
 const clock = (ms: number): string => {
@@ -31,14 +31,18 @@ function TurnClock({ endsAt, total, mine }: { endsAt: number; total: number; min
   );
 }
 
-function Away({ since, claimable }: { since: number; claimable: boolean }) {
+function Away({ since, side }: { since: number; side: Side }) {
   const gone = useServerClock(true, 1000) - since;
+  const rival = other(side);
+  const mySeat = useSeat();
+  const claimable = useTable((s) => s.room?.status === 'playing') && mySeat === rival;
+  const wins = useTable((s) => s.match?.ifLeft[side].winner === rival);
   return (
     <span className="away">
       <WifiOff size={14} aria-hidden="true" /> Bağlantısı koptu <span className="num">{clock(gone)}</span>
       {claimable && gone >= CLAIM_AFTER && (
         <Button size="sm" variant="primary" onClick={() => table.claim()}>
-          Galibiyeti al
+          {wins ? 'Galibiyeti al' : 'Maçı bitir'}
         </Button>
       )}
     </span>
@@ -47,9 +51,7 @@ function Away({ since, claimable }: { since: number; claimable: boolean }) {
 
 function Status({ seat, side, turn }: { seat: SeatView; side: Side; turn: boolean }) {
   const mySeat = useSeat();
-  const playing = useTable((s) => s.room?.status === 'playing');
-  if (!seat.connected && seat.awaySince !== null)
-    return <Away since={seat.awaySince} claimable={playing && mySeat === other(side)} />;
+  if (!seat.connected && seat.awaySince !== null) return <Away since={seat.awaySince} side={side} />;
   if (turn && mySeat === side) return <span className="your-turn">Sıra sende</span>;
   return <Rank user={seat} />;
 }
