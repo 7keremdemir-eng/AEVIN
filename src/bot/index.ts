@@ -4,6 +4,7 @@ import {
   type Board,
   CHECKERS,
   hasContact,
+  isAllHome,
   type Move,
   type MoveRules,
   OFF,
@@ -29,6 +30,9 @@ const STYLES: Record<BotLevel, Style> = {
   medium: { noise: 0.09, search: 0 },
   hard: { noise: 0, search: 5 },
 };
+
+/** Aradaki fark bundan azsa seçenekler başa baştır: beklenen el sayısı ve beklenen puan. */
+const EVEN = { rolls: 0.005, points: 0.01 };
 
 /** Sıra rakipteyken `side` için beklenen puan. */
 function valueAfter(board: Board, side: Side): number {
@@ -67,17 +71,17 @@ function raceValue(play: Play, side: Side): number {
   return -100 - outside * 3 - pipCount(play.board, side) / 8.167;
 }
 
-function pickMax(plays: Play[], score: (play: Play) => number): Play {
-  let best = plays[0]!;
-  let bestScore = Number.NEGATIVE_INFINITY;
-  for (const play of plays) {
-    const s = score(play);
-    if (s > bestScore) {
-      bestScore = s;
-      best = play;
-    }
-  }
-  return best;
+/** En hızlı toplayan hamle; başa baş kalanlardan en çok pul alanı. */
+function fastest(plays: Play[], side: Side): Play {
+  const scored = plays.map((play) => ({
+    play,
+    value: raceValue(play, side),
+    off: at(play.board, side, OFF),
+  }));
+  const best = Math.max(...scored.map((s) => s.value));
+  return scored
+    .filter((s) => s.value >= best - EVEN.rolls)
+    .sort((x, y) => y.off - x.off || y.value - x.value)[0]!.play;
 }
 
 export interface ChooseOptions {
@@ -96,19 +100,27 @@ export function choosePlay(
 ): Move[] {
   const plays = allPlays(board, side, left, frozen, rules);
   if (plays.length <= 1) return plays[0]?.moves ?? [];
-  if (!hasContact(board)) return pickMax(plays, (p) => raceValue(p, side)).moves;
+  if (!hasContact(board)) return fastest(plays, side).moves;
 
   const { noise, search } = STYLES[level];
-  const scored = plays
-    .map((play) => ({ play, value: valueAfter(play.board, side) + (random() - 0.5) * 2 * noise }))
-    .sort((x, y) => y.value - x.value);
-  if (search === 0) return scored[0]!.play.moves;
-  const cutoff = scored[0]!.value - 0.16;
-  const finalists = scored.slice(0, search).filter((s) => s.value >= cutoff);
-  if (finalists.length === 1) return finalists[0]!.play.moves;
-  return pickMax(
-    finalists.map((s) => s.play),
-    (p) => searchValue(p.board, side, rules),
+  let options = plays
+    .map((play) => ({ play, value: valueAfter(play.board, side), slip: (random() - 0.5) * 2 * noise }))
+    .sort((x, y) => y.value + y.slip - x.value - x.slip);
+  if (search > 0) {
+    const cutoff = options[0]!.value - 0.16;
+    options = options.slice(0, search).filter((o) => o.value >= cutoff);
+    if (options.length > 1)
+      options = options
+        .map((o) => ({ ...o, value: searchValue(o.play.board, side, rules) }))
+        .sort((x, y) => y.value - x.value);
+  }
+  const best = options[0]!;
+  if (!isAllHome(board, side)) return best.play.moves;
+  // Toplarken: seçilenden aşağı kalmayanların içinden pulları en çabuk bitireni.
+  const even = options.filter((o) => o.value >= best.value - EVEN.points);
+  return fastest(
+    even.map((o) => o.play),
+    side,
   ).moves;
 }
 

@@ -102,7 +102,7 @@ const AUTO_SWITCHES: { key: keyof AutoPrefs; label: string; hint: string }[] = [
   {
     key: 'bearOff',
     label: 'Oto toplama',
-    hint: 'Bütün pulların evdeyken ve rakiple temas kalmayınca en iyi şekilde toplanır.',
+    hint: 'Pulların eve girip rakiple temas kalmayınca en az elde bitecek şekilde toplanır. Hız aynıysa en çok pul alan hamle oynanır.',
   },
   {
     key: 'forced',

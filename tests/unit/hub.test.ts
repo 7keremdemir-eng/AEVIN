@@ -264,6 +264,26 @@ describe('oyun akışı', () => {
     expect(a.match.games[0]!.turns).toBeGreaterThan(10);
   });
 
+  it('oto toplama, aynı hızda bitiren ellerden en çok pul alanı oynar', () => {
+    // Gerçek bir maçtan: 2'de üç, 1'de dört pul varken gelen 1-1.
+    const world = new World();
+    const { a, code } = seat(world);
+    a.send({ t: 'auto', auto: { ...manual, bearOff: true } });
+    const home = encodeBoard(board({ 2: 3, 1: 4 }, { 1: 3, 2: 2, 3: 3, 4: 2, 5: 3, 6: 2 }));
+    world.hub.roomByCode(code)!.arrange({
+      phase: 'move',
+      turn: 0,
+      dice: [1, 1],
+      left: [1, 1, 1, 1],
+      moves: [],
+      board: home,
+      start: home,
+    });
+    world.advance(8000);
+    const played = a.all('g').findLast((m) => m.ev.k === 'commit' && m.ev.side === 0)!;
+    expect(played.ev).toMatchObject({ entry: { d: [1, 1], m: Array(4).fill([1, 0]) } });
+  });
+
   it('kapalı eve giremeyen el "gele" sayılıp kendiliğinden geçer', () => {
     const world = new World();
     const { a, code } = seat(world);

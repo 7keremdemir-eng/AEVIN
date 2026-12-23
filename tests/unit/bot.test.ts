@@ -87,7 +87,63 @@ describe('toplama tablosu', () => {
         after[m.to]!++;
       }
       const best = Math.min(...allPlays(b, 0, left).map((p) => bearoffRolls(p.board, 0)!));
-      expect(bearoffRolls(after, 0)).toBeCloseTo(best, 5);
+      expect(bearoffRolls(after, 0)! - best).toBeLessThan(0.005);
+    }
+  });
+
+  const paths = (moves: { from: number; to: number }[]) => moves.map((m) => `${m.from}/${m.to}`).join(' ');
+
+  it('başa baş seçeneklerden en çok pul toplayanı oynar', () => {
+    // Gerçek bir maçtan: 2'den oynayıp üç pul almak da dört pul almak da ortalama 1,86 elde bitirir.
+    const home = { 1: 3, 2: 2, 3: 3, 4: 2, 5: 3, 6: 2 };
+    for (const layout of [
+      { 2: 3, 1: 4 },
+      { 2: 2, 1: 4 },
+    ])
+      for (const level of ['easy', 'medium', 'hard'] as const)
+        expect(paths(choosePlay(board(layout, home), 0, [1, 1, 1, 1], { level, rules }))).toBe(
+          '1/0 1/0 1/0 1/0',
+        );
+  });
+
+  it('son altı pulda hiçbir zarda, aynı hızda daha çok pul alan seçeneği kaçırmaz', () => {
+    const layouts: number[][] = [[]];
+    for (let p = 0; p < 6; p++)
+      for (const layout of layouts.splice(0))
+        for (let n = 0; n + layout.reduce((a, b) => a + b, 0) <= 6; n++) layouts.push([...layout, n]);
+    for (const layout of layouts) {
+      const b = board(Object.fromEntries(layout.map((n, i) => [i + 1, n])), { 1: 15 });
+      for (let die = 1; die <= 6; die++)
+        for (let second = 1; second <= die; second++) {
+          const left = diceToLeft([die, second]);
+          const plays = allPlays(b, 0, left).map((p) => ({
+            key: paths(p.moves),
+            off: at(p.board, 0, OFF),
+            rolls: bearoffRolls(p.board, 0)!,
+          }));
+          if (plays.length < 2) continue;
+          const key = paths(choosePlay(b, 0, left, { level: 'hard', rules }));
+          const played = plays.find((p) => p.key === key)!;
+          const better = plays.find((p) => p.off > played.off && p.rolls <= played.rolls + 1e-4);
+          if (better) throw new Error(`${layout} zar ${left}: ${key} yerine ${better.key}`);
+        }
+    }
+  });
+
+  it('rakibin kırık pulu varken de toplayabileceği pulu bırakıp pul kaydırmaz', () => {
+    const random = seeded(5);
+    for (let i = 0; i < 60; i++) {
+      const rival: Record<number, number> = { 25: 1 + Math.floor(random() * 2) };
+      for (let k = rival[25]!; k < 15; k++) {
+        const p = 1 + Math.floor(random() * 18);
+        rival[p] = (rival[p] ?? 0) + 1;
+      }
+      const moves = choosePlay(board({ 2: 2, 1: 4 }, rival), 0, [1, 1, 1, 1], {
+        level: 'medium',
+        rules,
+        random,
+      });
+      expect(paths(moves)).toBe('1/0 1/0 1/0 1/0');
     }
   });
 });

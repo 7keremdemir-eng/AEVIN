@@ -248,7 +248,7 @@ function AutoToggles({ auto }: { auto: AutoPrefs }) {
         type="button"
         className="chip"
         aria-pressed={auto.bearOff}
-        title="Pulların eve girip temas bitince en iyi şekilde kendiliğinden toplanır"
+        title="Pulların eve girip temas bitince en az elde bitecek şekilde kendiliğinden toplanır"
         onClick={() => table.setAuto({ bearOff: !auto.bearOff })}
       >
         <CircleArrowOutUpRight size={18} aria-hidden="true" /> Oto toplama
