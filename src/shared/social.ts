@@ -1,4 +1,4 @@
-/** Hazır tepkiler, laflar ve şakalar. Görseller public/emoji/<id>.svg altındadır. */
+/** Hazır tepkiler, laflar ve şakalar. Görseller public/emoji/<id>.webp altındadır. */
 
 export const REACTIONS = [
   { id: 'joy', label: 'Kahkaha' },

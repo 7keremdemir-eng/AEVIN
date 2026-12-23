@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OFF, type Side } from '../../shared/engine';
 import { type Baked, Baker } from './bake';
+import { BASE_Y, frameCamera } from './camera';
 import { BoardCore, CUBE_SIZE, UP } from './core';
 import { BAR_TOP, CHECKER, diceField, FRAME_TOP, pointX, toBottom } from './layout';
 import {
@@ -15,7 +16,6 @@ import {
 } from './models';
 import type { Anchors, BoardConfig, BoardEvents } from './renderer';
 
-const BASE_Y = -0.42;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const ONE = new THREE.Vector3(1, 1, 1);
 
@@ -390,58 +390,8 @@ export class BoardScene extends BoardCore {
     for (const mesh of this.dieMeshes) mesh.scale.setScalar(layout.die);
   }
 
-  /** Kamerayı, tahta boşluklar arasında kalan alana tam sığacak şekilde ayarlar. */
   protected fit(): Anchors {
-    const { camera, layout, size } = this;
-    const { insets, compact } = this.config;
-    const tilt = THREE.MathUtils.degToRad(compact ? 7 : 17);
-    camera.fov = compact ? 18 : 22;
-    camera.aspect = size.width / size.height;
-    const direction = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
-    const W = layout.width / 2;
-    const H = layout.height / 2;
-    const corners = [-1, 1].flatMap((x) =>
-      [-1, 1].flatMap((z) => [BASE_Y, FRAME_TOP].map((y) => new THREE.Vector3(x * W, y, z * H))),
-    );
-    const free = {
-      width: Math.max(40, size.width - insets.left - insets.right),
-      height: Math.max(40, size.height - insets.top - insets.bottom),
-    };
-    const measure = (distance: number) => {
-      camera.position.copy(direction).multiplyScalar(distance);
-      camera.lookAt(0, 0, 0);
-      camera.updateMatrixWorld();
-      camera.updateProjectionMatrix();
-      const box = new THREE.Box2();
-      for (const corner of corners) {
-        const p = corner.clone().project(camera);
-        box.expandByPoint(new THREE.Vector2(p.x, p.y));
-      }
-      return box;
-    };
-    let near = 12;
-    let far = 400;
-    camera.near = 1;
-    camera.far = 1000;
-    for (let i = 0; i < 26; i++) {
-      const middle = (near + far) / 2;
-      const box = measure(middle);
-      const fits =
-        ((box.max.x - box.min.x) / 2) * size.width <= free.width &&
-        ((box.max.y - box.min.y) / 2) * size.height <= free.height;
-      if (fits) far = middle;
-      else near = middle;
-    }
-    camera.near = Math.max(1, far - 30);
-    camera.far = far + 90;
-    const box = measure(far);
-    // İzdüşümü kaydırarak tahtayı boş alanın ortasına getir.
-    const centerX = ((insets.left + free.width / 2) / size.width) * 2 - 1;
-    const centerY = 1 - ((insets.top + free.height / 2) / size.height) * 2;
-    const m = camera.projectionMatrix.elements;
-    m[8]! -= centerX - (box.min.x + box.max.x) / 2;
-    m[9]! -= centerY - (box.min.y + box.max.y) / 2;
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    frameCamera(this.camera, this.layout, this.size, this.config.insets);
     this.placeTea();
     return this.anchors();
   }

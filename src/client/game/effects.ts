@@ -1,4 +1,4 @@
-import type { PrankId } from '../../shared/social';
+import { PRANKS, type PrankId } from '../../shared/social';
 import { type SoundName, sound } from '../sound/sound';
 import type { Effect } from './table';
 
@@ -290,8 +290,7 @@ async function prank(
   }
 }
 
-async function react(layer: HTMLElement, effect: Extract<Effect, { kind: 'react' }>): Promise<void> {
-  const { side, id, user } = effect;
+async function react(layer: HTMLElement, id: string, side: number | null, name: string): Promise<void> {
   const card = side === null ? undefined : seatRect(side);
   const size = side === null ? 44 : 84;
   // İzleyicilerin tepkisi sağ alttan süzülür, oyuncununki kartından tahtaya fırlar.
@@ -302,9 +301,9 @@ async function react(layer: HTMLElement, effect: Extract<Effect, { kind: 'react'
   box.className = 'fx-react';
   box.append(sprite(box, id, size));
   if (side === null) {
-    const name = document.createElement('span');
-    name.textContent = user.name;
-    box.append(name);
+    const label = document.createElement('span');
+    label.textContent = name;
+    box.append(label);
   }
   layer.append(box);
   sound.play('bloop', 0.4);
@@ -322,17 +321,31 @@ async function react(layer: HTMLElement, effect: Extract<Effect, { kind: 'react'
   ).finished;
 }
 
+/** "Zeynep domates fırlattı": şakayı kimin yaptığı, özellikle izleyiciler atınca anlaşılsın. */
+function caption(layer: HTMLElement, text: string, row: number): void {
+  const stage = document.querySelector('.stage')!.getBoundingClientRect();
+  const node = document.createElement('p');
+  node.className = 'fx-caption';
+  node.textContent = text;
+  node.style.left = `${stage.left + stage.width / 2}px`;
+  node.style.top = `${stage.top + 10 + row * 36}px`;
+  layer.append(node);
+}
+
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Efekti oynatır; bitince ekranda iz bırakmaz. */
 export async function playEffect(root: HTMLElement, effect: Effect, mySeat: number | null): Promise<void> {
   // Aynı anda onlarca izleyici tepki verirse ekran boğulmasın.
   if (document.hidden || root.childElementCount > 14) return;
+  const { id, user } = effect;
   const layer = document.createElement('div');
+  const row = root.childElementCount % 4;
   root.append(layer);
   try {
-    if (effect.kind === 'react') await react(layer, effect);
-    else if (calm.matches) await react(layer, { ...effect, kind: 'react', id: 'joy', side: effect.target });
+    if (effect.kind === 'react') return await react(layer, id, effect.side, user.name);
+    caption(layer, `${user.name} ${PRANKS.find((p) => p.id === id)?.text}`, row);
+    if (calm.matches) await react(layer, id, effect.target, user.name);
     else await prank(layer, effect, effect.target === mySeat);
   } finally {
     layer.remove();

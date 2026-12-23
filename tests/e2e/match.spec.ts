@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { decodeBoard } from '../../src/shared/engine';
+import { at, decodeBoard, OFF } from '../../src/shared/engine';
+import { isBearingOff } from '../../src/shared/game';
 import { Player, playUntil } from './player';
 
 test('iki arkadaş linkle buluşup maçı bitirir, puanlar tabloya işlenir', async ({ browser }) => {
@@ -17,14 +18,30 @@ test('iki arkadaş linkle buluşup maçı bitirir, puanlar tabloya işlenir', as
   await expect(ayse.page.locator('.versus')).toContainText(baris.name);
 
   // Oyun boyunca iki ekran da aynı tahtayı göstermeli.
-  let compared = 0;
-  const end = await playUntil([ayse, baris], (probe) => {
-    if (probe.phase === 'over') return true;
-    decodeBoard(probe.board);
-    compared++;
-    return false;
-  });
-  expect(compared).toBeGreaterThan(10);
+  const race = await playUntil(
+    [ayse, baris],
+    ({ phase, turn, board }) =>
+      phase === 'over' || (phase === 'roll' && isBearingOff(decodeBoard(board), turn)),
+  );
+  expect((await baris.until((probe) => probe.turnNo >= race.turnNo)).board).toBe(race.board);
+  expect(race.turnNo).toBeGreaterThan(10);
+
+  // Toplamaya geçen, oto zar ve oto toplamayı açar: bir eli hiç dokunmadan oynanır.
+  if (race.phase !== 'over') {
+    const player = [ayse, baris][race.turn]!;
+    const collected = (board: string) => at(decodeBoard(board), race.turn, OFF);
+    await player.button('Oto toplama').click();
+    await player.button('Oto zar').click();
+    const after = await player.until((probe) => probe.turnNo > race.turnNo || probe.phase === 'over');
+    expect(collected(after.board)).toBeGreaterThanOrEqual(collected(race.board));
+    expect(after.board).not.toBe(race.board);
+    if (after.phase !== 'over') {
+      await player.button('Oto toplama').click();
+      await player.button('Oto zar').click();
+    }
+  }
+
+  const end = await playUntil([ayse, baris], (probe) => probe.phase === 'over');
   expect(end.winner).not.toBeNull();
   const other = await baris.until((probe) => probe.winner !== null);
   expect(other.board).toBe(end.board);

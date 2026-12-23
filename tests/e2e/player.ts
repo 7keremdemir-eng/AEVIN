@@ -1,5 +1,7 @@
 import { type Browser, expect, type Locator, type Page } from '@playwright/test';
-import { makeLayout, pointX } from '../../src/client/board/layout';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { frameCamera } from '../../src/client/board/camera';
+import { CHECKER, makeLayout, pointX } from '../../src/client/board/layout';
 import type { Settings } from '../../src/client/state/settings';
 import { at, BAR, decodeBoard, legalMoves, type Move, OFF, type Side } from '../../src/shared/engine';
 import { type RoomRules, RULESETS } from '../../src/shared/options';
@@ -9,6 +11,7 @@ export const VIEWPORTS = {
   phone: { width: 390, height: 844 },
   smallPhone: { width: 360, height: 640 },
   landscape: { width: 844, height: 390 },
+  tablet: { width: 820, height: 1180 },
 } as const;
 
 /** Oda sayfasının test için yayınladığı durum (`useProbe`). */
@@ -26,7 +29,7 @@ export interface Probe {
   rolling: boolean;
 }
 
-interface Options {
+export interface Options {
   viewport?: keyof typeof VIEWPORTS;
   settings?: Partial<Settings>;
   /** Animasyonları kapat: uzun maçlar hızlı bitsin. */
@@ -42,9 +45,14 @@ export class Player {
   readonly errors: string[] = [];
 
   private constructor(
-    readonly page: Page,
+    public page: Page,
     readonly name: string,
+    private readonly view: Settings['view'],
   ) {
+    this.watch(page);
+  }
+
+  private watch(page: Page): void {
     page.on('pageerror', (error) => this.errors.push(error.message));
   }
 
@@ -58,12 +66,20 @@ export class Player {
       reducedMotion: calm ? 'reduce' : 'no-preference',
     });
     // Sade görünümde haneler tahmin edilebilir yerdedir; 3B ayrıca sınanır.
-    const state = { view: '2d', hints: true, oneTap: true, ...settings };
+    const state = { view: '2d' as const, hints: true, oneTap: true, ...settings };
     await context.addInitScript((saved) => {
       if (!localStorage.getItem('tavla.ayarlar'))
         localStorage.setItem('tavla.ayarlar', JSON.stringify({ state: saved, version: 1 }));
     }, state);
-    return new Player(await context.newPage(), uniqueName(name));
+    return new Player(await context.newPage(), uniqueName(name), state.view);
+  }
+
+  /** Aynı tarayıcıda yeni sekme: sayfayı kapatıp geri dönen oyuncu. */
+  async reopen(url: string, before?: (page: Page) => Promise<void>): Promise<void> {
+    this.page = await this.page.context().newPage();
+    this.watch(this.page);
+    await before?.(this.page);
+    await this.page.goto(url);
   }
 
   button(name: string | RegExp): Locator {
@@ -105,6 +121,21 @@ export class Player {
     await this.boardReady();
   }
 
+  async say(text: string): Promise<void> {
+    await this.page.getByPlaceholder('Mesaj yaz…').fill(text);
+    await this.page.keyboard.press('Enter');
+  }
+
+  /** Bu ekranda `who`nun kartının yanındaki konuşma balonu. */
+  bubble(who: Player): Locator {
+    return this.page.getByRole('region', { name: who.name }).locator('.bubble');
+  }
+
+  /** Bu ekrandaki sohbette `who`nun yazdığı satır. */
+  line(who: Player, text: string): Locator {
+    return this.page.locator('.chat-line').filter({ hasText: who.name }).filter({ hasText: text });
+  }
+
   async probe(): Promise<Probe | null> {
     const text = await this.page.locator('.room').getAttribute('data-probe');
     return text ? (JSON.parse(text) as Probe) : null;
@@ -129,10 +160,29 @@ export class Player {
     const stage = (await this.page.locator('.stage').boundingBox())!;
     const layout = makeLayout(stage.width < 640 || stage.height < 460, false);
     const scale = Math.min(stage.width / layout.width, stage.height / layout.height);
-    const spot = (x: number, z: number) => ({
+    const flat = (x: number, z: number) => ({
       x: stage.x + stage.width / 2 + x * scale,
       y: stage.y + stage.height / 2 + z * scale,
     });
+    let spot = flat;
+    if (this.view === '3d') {
+      // Uygulamanın kamerasını kurup pulun üst yüzünü ekrana izdüşür.
+      const host = (await this.page.locator('.board-host').boundingBox())!;
+      const camera = new PerspectiveCamera();
+      frameCamera(camera, layout, host, {
+        top: stage.y - host.y,
+        left: stage.x - host.x,
+        right: host.x + host.width - stage.x - stage.width,
+        bottom: host.y + host.height - stage.y - stage.height,
+      });
+      spot = (x, z) => {
+        const p = new Vector3(x, CHECKER.height, z).project(camera);
+        return {
+          x: host.x + ((p.x + 1) / 2) * host.width,
+          y: host.y + ((1 - p.y) / 2) * host.height,
+        };
+      };
+    }
     if (point === OFF) return spot(layout.trayX, layout.half * 0.6);
     if (point === BAR) return spot(layout.barX, 1.2);
     return spot(pointX(layout, point), (point <= 12 ? 1 : -1) * (layout.half - 1));
@@ -199,6 +249,32 @@ export class Player {
       probe = await this.playMove(probe, best);
     }
   }
+}
+
+/** İki oyuncuyu linkle aynı masada buluşturup ilk elin başlamasını bekler. */
+export async function seatTwo(
+  browser: Browser,
+  {
+    target,
+    setup,
+    first,
+    second,
+  }: {
+    target?: string;
+    setup?: (dialog: Locator) => Promise<void>;
+    first?: Options;
+    second?: Options;
+  } = {},
+): Promise<{ a: Player; b: Player; link: string }> {
+  const [a, b] = await Promise.all([
+    Player.open(browser, 'Kerem', first),
+    Player.open(browser, 'Zeynep', second),
+  ]);
+  await a.enterLobby();
+  const link = await a.createRoom(target, setup);
+  await b.joinByLink(link);
+  await Promise.all([a, b].map((p) => p.until((now) => now.phase === 'roll' || now.phase === 'move')));
+  return { a, b, link };
 }
 
 /** İki oyuncu, `stop` diyene kadar sırayla oynar. */

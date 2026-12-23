@@ -9,7 +9,6 @@ import {
   type Move,
   mirror,
   OFF,
-  other,
   type Side,
 } from '../../shared/engine';
 import { type GameState, playMove, type TurnLog, undoMove, type WinKind } from '../../shared/game';
@@ -760,12 +759,6 @@ class Table {
 
   prank(id: PrankId, target: Side): void {
     this.link.notify({ t: 'prank', id, target });
-  }
-
-  /** İzleyicinin şakası öndekine, oyuncununki rakibine gider. */
-  prankTarget(): Side {
-    const { seat } = this;
-    return seat === null ? other(this.bottom) : other(seat);
   }
 
   async askHint(): Promise<void> {
