@@ -1,10 +1,11 @@
 import { Check, Copy, MessageCircle, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { renderSVG } from 'uqr';
+import { pageUrl } from '../base';
 import { toast } from '../state/app';
 import { Button } from './kit';
 
-export const roomLink = (code: string): string => `${location.origin}/oda/${code}`;
+export const roomLink = (code: string): string => pageUrl(`/oda/${code}`);
 
 export async function copyText(text: string): Promise<boolean> {
   try {

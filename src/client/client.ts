@@ -12,6 +12,7 @@ import {
   type ServerMessage,
 } from '../shared/protocol';
 import type { AvatarId } from '../shared/social';
+import { PAGES } from './base';
 import { randomSeed, table, useTable } from './game/table';
 import { Connection, type Dial, dialSocket } from './net/connection';
 import { sound } from './sound/sound';
@@ -24,6 +25,8 @@ let connection: Connection;
 /** Sayfaların şu an istediği abonelikler; bağlantı kopup gelince yenilenir. */
 let wantLobby = false;
 let wantRoom: string | null = null;
+
+export const savedToken = (): string | undefined => token;
 
 function keep(next: string | null): void {
   if (!next) return;
@@ -53,7 +56,8 @@ function receive(message: ServerMessage): void {
         return;
       }
       // Anahtar artık geçerli değilse saklamayı bırak; yeni ad seçilince yenisi gelir.
-      if (token && !message.me) {
+      // Pages'te masaları yürüten tarayıcı bu oyuncuyu henüz duymamış olabilir; anahtar kalır.
+      if (token && !message.me && !PAGES) {
         token = undefined;
         localStorage.removeItem(TOKEN_KEY);
       }

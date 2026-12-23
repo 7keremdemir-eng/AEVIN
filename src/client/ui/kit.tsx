@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { PublicUser } from '../../shared/protocol';
 import { rankOf } from '../../shared/rating';
+import { asset } from '../base';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -58,7 +59,14 @@ export function IconButton({ label, children, ...rest }: IconButtonProps) {
 export function Avatar({ id, size = 40 }: { id: string; size?: number }) {
   return (
     <span className="avatar" style={{ '--size': `${size}px` } as CSSProperties}>
-      <img src={`/emoji/${id}.webp`} alt="" width={size} height={size} loading="lazy" decoding="async" />
+      <img
+        src={asset(`emoji/${id}.webp`)}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+      />
     </span>
   );
 }

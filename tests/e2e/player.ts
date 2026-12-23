@@ -34,6 +34,8 @@ export interface Options {
   settings?: Partial<Settings>;
   /** Animasyonları kapat: uzun maçlar hızlı bitsin. */
   calm?: boolean;
+  /** Pages sürümünde kullanılacak aktarıcılar. */
+  relays?: string;
 }
 
 let counter = 0;
@@ -57,7 +59,7 @@ export class Player {
   }
 
   static async open(browser: Browser, name: string, options: Options = {}): Promise<Player> {
-    const { viewport = 'desktop', settings, calm = true } = options;
+    const { viewport = 'desktop', settings, calm = true, relays } = options;
     const mobile = viewport !== 'desktop';
     const context = await browser.newContext({
       viewport: VIEWPORTS[viewport],
@@ -71,6 +73,7 @@ export class Player {
       if (!localStorage.getItem('tavla.ayarlar'))
         localStorage.setItem('tavla.ayarlar', JSON.stringify({ state: saved, version: 1 }));
     }, state);
+    if (relays) await context.addInitScript((list) => localStorage.setItem('tavla.aktarici', list), relays);
     return new Player(await context.newPage(), uniqueName(name), state.view);
   }
 
@@ -87,7 +90,7 @@ export class Player {
   }
 
   async enterLobby(): Promise<void> {
-    await this.page.goto('/');
+    await this.page.goto('./');
     await this.button('Takma ad seç').click();
     await this.fillName('Devam et');
     await expect(this.page.locator('.account')).toContainText(this.name);

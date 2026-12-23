@@ -20,6 +20,8 @@ export interface AppState {
   status: Status;
   /** Sunucu yenilendi, sayfanın yeniden yüklenmesi gerekiyor. */
   outdated: boolean;
+  /** Pages sürümünde arkadaşlara ulaşılamıyor; yalnızca bu tarayıcıda oynanabilir. */
+  solo: boolean;
   /** İlk karşılama geldi: kimliğimizin olup olmadığı artık belli. */
   greeted: boolean;
   me: Me | null;
@@ -32,6 +34,7 @@ export interface AppState {
 export const useApp = create<AppState>(() => ({
   status: 'connecting',
   outdated: false,
+  solo: false,
   greeted: false,
   me: null,
   activeRoom: null,

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import type { AutoPrefs, Me } from '../../shared/protocol';
 import { type AvatarId, NAME_MAX, NAME_MIN } from '../../shared/social';
+import { asset } from '../base';
 import { THEMES } from '../board/themes';
 import { createDeviceCode, logout, updateProfile } from '../client';
 import { table } from '../game/table';
@@ -52,7 +53,7 @@ function BoardSettings() {
               checked={id === theme}
               onChange={() => setSettings({ theme: id })}
             />
-            <img src={`/themes/${id}.webp`} alt="" width={400} height={250} loading="lazy" />
+            <img src={asset(`themes/${id}.webp`)} alt="" width={400} height={250} loading="lazy" />
             <span>{name}</span>
           </label>
         ))}
@@ -287,7 +288,7 @@ function Logout() {
   const leave = async () => {
     try {
       await logout();
-      location.assign('/');
+      location.assign(import.meta.env.BASE_URL);
     } catch (error) {
       toast(messageOf(error), 'error');
     }

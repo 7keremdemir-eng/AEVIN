@@ -3,7 +3,9 @@
  * açılsın diye dosyaları saklar. Oyun verisi WebSocket'ten geçer, saklanmaz.
  */
 const CACHE = 'tavla-1';
-const SHELL = '/';
+/** Uygulamanın kök klasörü: "/" ya da GitHub Pages'te depo adı. */
+const ROOT = new URL('./', location.href).pathname;
+const SHELL = ROOT;
 const KEEP = 160;
 
 const open = () => caches.open(CACHE);
@@ -51,8 +53,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Adında içerik özeti olan dosyalar değişmez; diğerleri arkada tazelenir.
-  const fixed = pathname.startsWith('/assets/');
-  if (!fixed && !/^\/(emoji|icons|themes)\/|^\/hero\.webp$/.test(pathname)) return;
+  const file = pathname.slice(ROOT.length);
+  const fixed = file.startsWith('assets/');
+  if (!fixed && !/^(emoji|icons|themes)\/|^hero\.webp$/.test(file)) return;
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached && fixed) return cached;

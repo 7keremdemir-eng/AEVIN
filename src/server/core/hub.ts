@@ -87,8 +87,8 @@ const toMe = (u: UserRecord): Me => ({ ...toPublic(u), createdAt: u.createdAt })
 /**
  * Bütün oyunun merkezi: bağlantılar, lobi, odalar, kullanıcılar ve puanlama.
  *
- * Platformdan habersizdir. Node, Cloudflare Durable Object ve tarayıcı içi
- * çevrimdışı mod yalnızca `open/message/closed/tick` çağırır.
+ * Platformdan habersizdir. Node, Cloudflare Durable Object ve tarayıcıdan yürüyen
+ * sürüm yalnızca `open/message/closed/tick` çağırır.
  */
 export class Hub implements RoomHost {
   private conns = new Set<Conn>();
@@ -982,7 +982,16 @@ export class Hub implements RoomHost {
     return { connections: this.conns.size, rooms: this.rooms.size, playing };
   }
 
-  /** Testler ve çevrimdışı mod için. */
+  /** Başka bir tarayıcının yürüttüğü masayı devralır; aynı kodlu masa varsa o geçerlidir. */
+  adopt(state: string): void {
+    const room = Room.restore(this, JSON.parse(state) as RoomState);
+    if (this.rooms.has(room.code)) return;
+    this.rooms.set(room.code, room);
+    this.touched(room, true);
+    this.reschedule();
+  }
+
+  /** Testler için. */
   roomByCode(code: string): Room | null {
     return this.rooms.get(code) ?? null;
   }

@@ -157,7 +157,7 @@ function NotFound() {
 
 /** Her sayfanın üstünde duran pencereler ve bildirimler. */
 function Overlays() {
-  const { status, outdated, greeted, toasts } = useApp();
+  const { status, outdated, solo, greeted, toasts } = useApp();
   const settings = useSettingsDialog((s) => s.open);
   return (
     <>
@@ -176,6 +176,12 @@ function Overlays() {
             Bağlantı koptu, yeniden bağlanılıyor…
           </div>
         )
+      )}
+      {solo && status === 'online' && (
+        <div className="notice-bar" role="status">
+          Arkadaşlarına şu an ulaşılamıyor. Bağlantı gelince kendiliğinden düzelir, o zamana kadar bota karşı
+          oynayabilirsin.
+        </div>
       )}
       <InvitePopup />
       <IdentityDialog />
@@ -237,7 +243,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     return (
       <main className="page">
         <h1>Beklenmeyen bir hata oldu</h1>
-        <p className="muted">Maçın sunucuda duruyor; sayfayı yenileyince kaldığın yerden sürer.</p>
+        <p className="muted">Maçın kaybolmadı; sayfayı yenileyince kaldığın yerden sürer.</p>
         <Button variant="primary" onClick={() => location.reload()}>
           Sayfayı yenile
         </Button>

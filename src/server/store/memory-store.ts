@@ -1,12 +1,12 @@
 import { type MatchRecord, nameKey, type PeriodRow, type Store, type UserRecord } from './store';
 
-/** Tarayıcı içi çevrimdışı mod ve testler için bellek deposu. */
+/** Bellek deposu: tarayıcıdan yürüyen sürüm ve testler için. */
 export class MemoryStore implements Store {
-  private users = new Map<string, UserRecord>();
-  private tokens = new Map<string, string>();
-  private matches: MatchRecord[] = [];
-  private rooms = new Map<string, string>();
-  private values = new Map<string, string>();
+  protected users = new Map<string, UserRecord>();
+  protected tokens = new Map<string, string>();
+  protected matches: MatchRecord[] = [];
+  protected rooms = new Map<string, string>();
+  protected values = new Map<string, string>();
 
   getUser(id: string) {
     const user = this.users.get(id);

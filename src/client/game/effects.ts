@@ -1,4 +1,5 @@
 import { PRANKS, type PrankId } from '../../shared/social';
+import { asset } from '../base';
 import { type SoundName, sound } from '../sound/sound';
 import type { Effect } from './table';
 
@@ -21,7 +22,7 @@ const seatRect = (side: number): DOMRect | undefined =>
 
 function sprite(layer: HTMLElement, id: string, size: number): HTMLImageElement {
   const image = new Image(size, size);
-  image.src = `/emoji/${id}.webp`;
+  image.src = asset(`emoji/${id}.webp`);
   image.alt = '';
   image.className = 'fx-sprite';
   image.style.width = image.style.height = `${size}px`;

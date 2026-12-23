@@ -4,6 +4,7 @@ import { Link } from 'wouter';
 import { formatMoves, type Move, other, type Side } from '../../shared/engine';
 import type { TurnLog } from '../../shared/game';
 import { PHRASES, PRANKS, type PrankId, REACTIONS } from '../../shared/social';
+import { asset } from '../base';
 import { pipLayout } from '../board/pips';
 import { useApp } from '../state/app';
 import { ChatInput, ChatList } from '../ui/chat';
@@ -113,7 +114,7 @@ function SocialTray({ onPhrase }: { onPhrase(): void }) {
           <div className="tray-grid" data-kind="react">
             {REACTIONS.map(({ id, label }) => (
               <button key={id} type="button" title={label} onClick={() => guarded(() => table.react(id))}>
-                <img src={`/emoji/${id}.webp`} alt={label} width={36} height={36} loading="lazy" />
+                <img src={asset(`emoji/${id}.webp`)} alt={label} width={36} height={36} loading="lazy" />
               </button>
             ))}
           </div>
@@ -173,7 +174,7 @@ function PrankPicker({ onSend }: { onSend(id: PrankId, target: Side): void }) {
       <div className="tray-grid" data-kind="prank">
         {PRANKS.map(({ id, label }) => (
           <button key={id} type="button" onClick={() => onSend(id, target)}>
-            <img src={`/emoji/${id}.webp`} alt="" width={36} height={36} loading="lazy" />
+            <img src={asset(`emoji/${id}.webp`)} alt="" width={36} height={36} loading="lazy" />
             <span>{label}</span>
           </button>
         ))}

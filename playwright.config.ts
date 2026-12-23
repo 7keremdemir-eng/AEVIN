@@ -1,7 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
 const port = Number(process.env.E2E_PORT ?? 4173);
+const pagesPort = Number(process.env.E2E_PAGES_PORT ?? 4174);
 const baseURL = process.env.E2E_URL ?? `http://localhost:${port}`;
+const pagesURL = `http://localhost:${pagesPort}/tavla/`;
 
 /** Uçtan uca testler gerçek üretim derlemesine karşı koşar. */
 export default defineConfig({
@@ -13,8 +15,11 @@ export default defineConfig({
   timeout: 75_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  projects: [
+    { name: 'sunucu', testIgnore: 'salon.spec.ts', use: { baseURL } },
+    { name: 'pages', testMatch: 'salon.spec.ts', use: { baseURL: pagesURL } },
+  ],
   use: {
-    baseURL,
     locale: 'tr-TR',
     actionTimeout: 8000,
     trace: 'on-first-retry',
@@ -23,15 +28,24 @@ export default defineConfig({
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     },
   },
-  ...(process.env.E2E_URL
-    ? {}
-    : {
-        webServer: {
-          command: 'npm run build && npm start',
-          url: `${baseURL}/healthz`,
-          env: { PORT: String(port), DATABASE_PATH: ':memory:' },
-          reuseExistingServer: !process.env.CI,
-          timeout: 120_000,
-        },
-      }),
+  webServer: [
+    ...(process.env.E2E_URL
+      ? []
+      : [
+          {
+            command: 'npm run build && npm start',
+            url: `${baseURL}/healthz`,
+            env: { PORT: String(port), DATABASE_PATH: ':memory:' },
+            reuseExistingServer: !process.env.CI,
+            timeout: 120_000,
+          },
+        ]),
+    {
+      command: 'npm run build:pages && tsx tests/e2e/pages-server.ts',
+      url: pagesURL,
+      env: { PORT: String(pagesPort) },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

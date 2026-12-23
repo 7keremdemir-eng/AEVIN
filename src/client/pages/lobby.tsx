@@ -3,6 +3,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { describeOptions } from '../../shared/options';
 import type { OnlineUser, Period, Presence, PublicUser, RoomSummary } from '../../shared/protocol';
+import { asset } from '../base';
 import { fetchLeaders, quickMatch, sayInLobby, watchLobby } from '../client';
 import { useApp } from '../state/app';
 import { ChatInput, ChatList } from '../ui/chat';
@@ -71,7 +72,14 @@ function Hero({ onCreate, onBot }: { onCreate(): void; onBot(): void }) {
 
   return (
     <section className="hero">
-      <img className="hero-board" src="/hero.webp" alt="" width={1600} height={1000} fetchPriority="high" />
+      <img
+        className="hero-board"
+        src={asset('hero.webp')}
+        alt=""
+        width={1600}
+        height={1000}
+        fetchPriority="high"
+      />
       <div className="hero-text">
         <h1>Tavlayı aç, arkadaşını çağır.</h1>
         <p>Oda kur, linki gönder. Arkadaşın dokunduğu an masadasınız; üyelik yok, indirme yok.</p>

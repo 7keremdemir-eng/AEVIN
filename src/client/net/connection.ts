@@ -14,7 +14,7 @@ export interface Pipe {
   close(): void;
 }
 
-/** Bir bağlantı açar: gerçek WebSocket ya da tarayıcı içi sunucu. */
+/** Bir bağlantı açar: sunucuya WebSocket ya da masaları yürüten tarayıcıya hat. */
 export type Dial = (on: { open(): void; message(text: string): void; close(): void }) => Pipe;
 
 export class RequestFailed extends Error {
@@ -107,6 +107,8 @@ export class Connection {
         if (!current) return;
         this.live = true;
         this.heard = Date.now();
+        // Yeni hattın ucundaki saat başka bir cihazın olabilir.
+        this.bestTrip = Number.POSITIVE_INFINITY;
         const token = this.handlers.token();
         this.write({ t: 'hello', v: PROTOCOL_VERSION, ...(token && { token }) });
         this.ping();
