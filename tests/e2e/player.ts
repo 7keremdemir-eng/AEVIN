@@ -1,0 +1,218 @@
+import { type Browser, expect, type Locator, type Page } from '@playwright/test';
+import { makeLayout, pointX } from '../../src/client/board/layout';
+import type { Settings } from '../../src/client/state/settings';
+import { at, BAR, decodeBoard, legalMoves, type Move, OFF, type Side } from '../../src/shared/engine';
+import { type RoomRules, RULESETS } from '../../src/shared/options';
+
+export const VIEWPORTS = {
+  desktop: { width: 1280, height: 800 },
+  phone: { width: 390, height: 844 },
+  smallPhone: { width: 360, height: 640 },
+  landscape: { width: 844, height: 390 },
+} as const;
+
+/** Oda sayfasının test için yayınladığı durum (`useProbe`). */
+export interface Probe {
+  phase: 'opening' | 'roll' | 'double' | 'move' | 'over';
+  turn: Side;
+  turnNo: number;
+  no: number;
+  board: string;
+  dice: [number, number] | null;
+  left: number[];
+  frozen: number;
+  score: [number, number];
+  winner: Side | null;
+  rolling: boolean;
+}
+
+interface Options {
+  viewport?: keyof typeof VIEWPORTS;
+  settings?: Partial<Settings>;
+  /** Animasyonları kapat: uzun maçlar hızlı bitsin. */
+  calm?: boolean;
+}
+
+let counter = 0;
+export const uniqueName = (name: string): string =>
+  `${name} ${(Date.now() % 46656).toString(36)}${(counter++).toString(36)}`;
+
+/** Bir tarayıcı penceresindeki oyuncu ya da izleyici. */
+export class Player {
+  readonly errors: string[] = [];
+
+  private constructor(
+    readonly page: Page,
+    readonly name: string,
+  ) {
+    page.on('pageerror', (error) => this.errors.push(error.message));
+  }
+
+  static async open(browser: Browser, name: string, options: Options = {}): Promise<Player> {
+    const { viewport = 'desktop', settings, calm = true } = options;
+    const mobile = viewport !== 'desktop';
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[viewport],
+      isMobile: mobile,
+      hasTouch: mobile,
+      reducedMotion: calm ? 'reduce' : 'no-preference',
+    });
+    // Sade görünümde haneler tahmin edilebilir yerdedir; 3B ayrıca sınanır.
+    const state = { view: '2d', hints: true, oneTap: true, ...settings };
+    await context.addInitScript((saved) => {
+      if (!localStorage.getItem('tavla.ayarlar'))
+        localStorage.setItem('tavla.ayarlar', JSON.stringify({ state: saved, version: 1 }));
+    }, state);
+    return new Player(await context.newPage(), uniqueName(name));
+  }
+
+  button(name: string | RegExp): Locator {
+    return this.page.getByRole('button', { name, exact: typeof name === 'string' });
+  }
+
+  async enterLobby(): Promise<void> {
+    await this.page.goto('/');
+    await this.button('Takma ad seç').click();
+    await this.fillName('Devam et');
+    await expect(this.page.locator('.account')).toContainText(this.name);
+  }
+
+  /** Davet kartındaki ya da lobideki kimlik formunu doldurur. */
+  async fillName(action: string): Promise<void> {
+    await this.page.getByLabel('Takma adın').fill(this.name);
+    await this.button(action).click();
+  }
+
+  /** Oda kurar, linkini döndürür. */
+  async createRoom(target = '1', setup?: (dialog: Locator) => Promise<void>): Promise<string> {
+    await this.button('Oda kur').first().click();
+    const dialog = this.page.getByRole('dialog', { name: 'Oda kur' });
+    await dialog.getByRole('radio', { name: target, exact: true }).check();
+    await setup?.(dialog);
+    await dialog.getByRole('button', { name: 'Odayı kur, linki al' }).click();
+    await this.page.waitForURL(/\/oda\/[A-Z0-9]+$/);
+    await this.boardReady();
+    return this.page.url();
+  }
+
+  async boardReady(): Promise<void> {
+    await expect(this.page.locator('.board-host')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  }
+
+  async joinByLink(url: string): Promise<void> {
+    await this.page.goto(url);
+    await this.fillName('Masaya otur');
+    await this.boardReady();
+  }
+
+  async probe(): Promise<Probe | null> {
+    const text = await this.page.locator('.room').getAttribute('data-probe');
+    return text ? (JSON.parse(text) as Probe) : null;
+  }
+
+  async until(test: (probe: Probe) => boolean, timeout = 20_000): Promise<Probe> {
+    let last: Probe | null = null;
+    await expect
+      .poll(
+        async () => {
+          last = await this.probe();
+          return last !== null && test(last);
+        },
+        { timeout, intervals: [40] },
+      )
+      .toBe(true);
+    return last!;
+  }
+
+  /** Hanenin ekrandaki yeri: oyuncu kendini hep altta görür. */
+  private async locate(point: number): Promise<{ x: number; y: number }> {
+    const stage = (await this.page.locator('.stage').boundingBox())!;
+    const layout = makeLayout(stage.width < 640 || stage.height < 460, false);
+    const scale = Math.min(stage.width / layout.width, stage.height / layout.height);
+    const spot = (x: number, z: number) => ({
+      x: stage.x + stage.width / 2 + x * scale,
+      y: stage.y + stage.height / 2 + z * scale,
+    });
+    if (point === OFF) return spot(layout.trayX, layout.half * 0.6);
+    if (point === BAR) return spot(layout.barX, 1.2);
+    return spot(pointX(layout, point), (point <= 12 ? 1 : -1) * (layout.half - 1));
+  }
+
+  async tap(point: number): Promise<void> {
+    const { x, y } = await this.locate(point);
+    if (this.page.viewportSize()!.width === VIEWPORTS.desktop.width) await this.page.mouse.click(x, y);
+    else await this.page.touchscreen.tap(x, y);
+  }
+
+  async drag(from: number, to: number): Promise<void> {
+    const a = await this.locate(from);
+    const b = await this.locate(to);
+    await this.page.mouse.move(a.x, a.y);
+    await this.page.mouse.down();
+    await this.page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await this.page.mouse.move(b.x, b.y, { steps: 4 });
+    await this.page.mouse.up();
+  }
+
+  static legal(probe: Probe, rules: RoomRules = RULESETS.turkish): Move[] {
+    return legalMoves(decodeBoard(probe.board), probe.turn, probe.left, probe.frozen, rules);
+  }
+
+  /** Bir hamleyi parmağıyla oynar: gerekiyorsa önce pulu seçer. */
+  async playMove(probe: Probe, move: Move): Promise<Probe> {
+    await this.tap(move.from);
+    // Gidecek tek yeri varsa pul dokununca kendiliğinden oynanır.
+    if ((await this.probe())!.board === probe.board) await this.tap(move.to);
+    return this.until(
+      (now) => now.board !== probe.board || now.turnNo !== probe.turnNo || now.phase !== 'move',
+    );
+  }
+
+  /** Sırası gelmiş oyuncunun elini baştan sona oynar. */
+  async playTurn(side: Side, rules?: RoomRules): Promise<void> {
+    let probe = (await this.probe())!;
+    const { turnNo, no } = probe;
+    const mine = (now: Probe) =>
+      now.turnNo === turnNo &&
+      now.no === no &&
+      now.turn === side &&
+      now.phase !== 'over' &&
+      now.winner === null;
+    if (probe.phase === 'roll') {
+      await this.button('Zar at').click();
+      probe = await this.until((now) => !mine(now) || (now.phase === 'move' && !now.rolling));
+    }
+    while (mine(probe)) {
+      const moves = Player.legal(probe, rules);
+      if (moves.length === 0) {
+        // Oynanan el bitirilir; hiç oynanamadıysa sunucu "gele" deyip kendisi geçer.
+        const done = this.button('Bitir');
+        if (await done.isVisible()) await done.click({ timeout: 2000 }).catch(() => {});
+        probe = await this.until((now) => !mine(now));
+        break;
+      }
+      const board = decodeBoard(probe.board);
+      // Pul açmamaya çalışan basit bir seçim: maç makul sürede bitsin.
+      const best =
+        moves.find((m) => m.to === OFF) ?? moves.find((m) => at(board, side, m.to) > 0) ?? moves[0]!;
+      probe = await this.playMove(probe, best);
+    }
+  }
+}
+
+/** İki oyuncu, `stop` diyene kadar sırayla oynar. */
+export async function playUntil(
+  players: [Player, Player],
+  stop: (probe: Probe) => boolean,
+  rules?: RoomRules,
+): Promise<Probe> {
+  for (;;) {
+    const probe = await players[0].until(
+      (now) => stop(now) || (!now.rolling && (now.phase === 'roll' || now.phase === 'move')),
+    );
+    if (stop(probe)) return probe;
+    const player = players[probe.turn];
+    await player.until((now) => now.turnNo >= probe.turnNo && now.no === probe.no && !now.rolling);
+    await player.playTurn(probe.turn, rules);
+  }
+}
