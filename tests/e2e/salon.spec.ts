@@ -1,19 +1,45 @@
 import { expect, test } from '@playwright/test';
+import { PUBLIC_RELAYS, Relay } from '../../src/client/salon/relay';
+import { PROTOCOL_VERSION } from '../../src/shared/protocol';
 import { Player, playUntil, uniqueName } from './player';
 
 /**
  * GitHub Pages sürümü: sunucu yok, masaları oyunculardan birinin tarayıcısı
  * yürütür. Her test kendi aktarıcısını, yani kendi kıraathanesini kullanır.
  */
-const relays = (test: string): string =>
-  `ws://localhost:${process.env.E2E_PAGES_PORT ?? 4174}/aktarici/${uniqueName(test).replace(' ', '-')}`;
+const port = process.env.E2E_PAGES_PORT;
+const REAL = !!process.env.E2E_REAL_RELAYS;
+const relays = (test: string, broker = (url: string) => url): string | undefined =>
+  REAL ? undefined : broker(`ws://localhost:${port}/aktarici/${uniqueName(test).replace(' ', '-')}`);
+
+// Ücretsiz aktarıcılarda iz bırakma: saklanan kayıtları sil.
+test.afterAll(async () => {
+  if (!REAL) return;
+  const cleaner = new Relay({
+    urls: PUBLIC_RELAYS,
+    name: `localhost:${port}/tavla/ ${PROTOCOL_VERSION}`,
+    clientId: `temizlik-${port}`,
+    topics: ['ev', 'defter', 'oda/+'],
+    will: { topic: 'salon', data: null },
+    later: (ms, run) => {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    },
+    onLink: () => {},
+    onMessage: (topic, data) => {
+      if (data !== undefined) cleaner.forget(topic);
+    },
+  });
+  await cleaner.start();
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+});
 
 const playing = (probe: { phase: string }) => probe.phase === 'roll' || probe.phase === 'move';
 
 test('linkle buluşulur, maç biter, sonuç herkesin skor tablosuna yazılır', async ({ browser }) => {
-  const relay = relays('mac');
-  // İlk aktarıcı kapalı: öteki yetmeli.
-  const both = `ws://localhost:1/kapali,${relay}`;
+  // İlk aktarıcı kapalı, öteki saniyede on mesajdan fazlasını atıyor: yine de yetmeli.
+  const relay = relays('mac', (url) => `${url}?sinir=10#8`);
+  const both = relay && `ws://localhost:1/kapali,${relay}`;
   const a = await Player.open(browser, 'Kerem', { relays: both });
   const b = await Player.open(browser, 'Zeynep', { relays: relay, viewport: 'phone' });
   const c = await Player.open(browser, 'Seyirci', { relays: both });
@@ -98,7 +124,7 @@ test('aynı anda açılan sekmeler tek kıraathanede buluşur', async ({ browser
 });
 
 test('aktarıcı yoksa bota karşı oynanır, gelince arkadaşlara bağlanılır', async ({ browser }) => {
-  const relay = `${relays('kesinti')}?kapali=9000`;
+  const relay = relays('kesinti', (url) => `${url}?kapali=9000`);
   const a = await Player.open(browser, 'Kerem', { relays: relay });
   await a.page.goto('./');
   const notice = a.page.getByText('Arkadaşlarına şu an ulaşılamıyor');

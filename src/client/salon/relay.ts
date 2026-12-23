@@ -3,11 +3,14 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { type Bytes, Mqtt } from './mqtt';
 import type { Later } from './timer';
 
-/** Üyelik istemeyen herkese açık aktarma sunucuları. Biri çalışması yeter. */
+/**
+ * Üyelik istemeyen herkese açık aktarma sunucuları. Birinin çalışması yeter.
+ * `#8`: bir saniyede sekizden çok mesaj yollama, fazlasını atıyor.
+ */
 export const PUBLIC_RELAYS = [
   'wss://broker.hivemq.com:8884/mqtt',
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://mqtt.eclipseprojects.io/mqtt',
+  'wss://public:public@public.cloud.shiftr.io',
+  'wss://broker.emqx.io:8084/mqtt#8',
 ];
 
 export interface RelayOptions {
@@ -26,15 +29,48 @@ export interface RelayOptions {
 
 interface Link {
   readonly url: string;
+  /** Bir saniyede yollanabilecek mesaj sayısı. */
+  readonly limit: number;
   mqtt: Mqtt | null;
   ready: boolean;
   failures: number;
+  /** Sırası gelmemiş yayınlar: aynı konuya gidenler tek mesajda birleşir. */
+  readonly waiting: Map<string, { parts: Bytes[]; keep: boolean }>;
+  /** Sınırlı aracıya son yollananların zamanı. */
+  readonly sentAt: number[];
+  paused: boolean;
 }
 
 const PACK_ABOVE = 700;
+/** Aracının saydığı bir saniye; yolda sıkışan mesajlar için payı vardır. */
+const SECOND = 1200;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+
+/** Mesajların her birinin başına dört baytlık uzunluğunu koyup birleştirir. */
+function join(parts: Bytes[]): Bytes {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + 4 + part.length, 0));
+  const view = new DataView(out.buffer);
+  let at = 0;
+  for (const part of parts) {
+    view.setUint32(at, part.length);
+    out.set(part, at + 4);
+    at += 4 + part.length;
+  }
+  return out;
+}
+
+function split(payload: Bytes): Bytes[] {
+  const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+  const parts: Bytes[] = [];
+  for (let at = 0; at + 4 <= payload.length; ) {
+    const end = at + 4 + view.getUint32(at);
+    parts.push(payload.slice(at + 4, end));
+    at = end;
+  }
+  return parts;
+}
 
 async function through(data: Bytes, stream: CompressionStream | DecompressionStream): Promise<Bytes> {
   return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer());
@@ -56,7 +92,19 @@ export class Relay {
   reached = false;
 
   constructor(private readonly options: RelayOptions) {
-    this.links = options.urls.map((url) => ({ url, mqtt: null, ready: false, failures: 0 }));
+    this.links = options.urls.map((address) => {
+      const [url, limit] = address.split('#') as [string, string?];
+      return {
+        url,
+        limit: Number(limit ?? Infinity),
+        mqtt: null,
+        ready: false,
+        failures: 0,
+        waiting: new Map(),
+        sentAt: [],
+        paused: false,
+      };
+    });
     this.prefix = `tavla/${bytesToHex(sha256(utf8ToBytes(`konu:${options.name}`))).slice(0, 20)}/`;
   }
 
@@ -72,7 +120,7 @@ export class Relay {
   async start(): Promise<void> {
     const secret = Uint8Array.from(sha256(utf8ToBytes(`anahtar:${this.options.name}`)));
     this.key = await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['encrypt', 'decrypt']);
-    this.will = await this.seal(this.options.will.data);
+    this.will = join([await this.seal(this.options.will.data)]);
     for (const link of this.links) this.open(link);
   }
 
@@ -84,7 +132,7 @@ export class Relay {
 
   /** Saklanan mesajı siler. */
   forget(topic: string): void {
-    this.enqueue(async () => this.publish(topic, new Uint8Array(0), true));
+    this.enqueue(async () => this.publish(topic, null, true));
   }
 
   /** Telefon uykudan döndü: açık görünen hatları yokla, bekleyenleri hemen dene. */
@@ -100,8 +148,35 @@ export class Relay {
     this.outbox = this.outbox.then(job).catch((error) => console.error('Yayınlanamadı', error));
   }
 
-  private publish(topic: string, payload: Bytes, keep: boolean): void {
-    for (const { mqtt, ready } of this.links) if (ready) mqtt!.publish(this.prefix + topic, payload, keep);
+  private publish(topic: string, message: Bytes | null, keep: boolean): void {
+    for (const link of this.links) {
+      if (!link.ready) continue;
+      const queued = link.waiting.get(topic);
+      // Saklanan kaydın yalnızca son hâli gerekir; ötekilerin hepsi gitmeli.
+      if (queued && !keep) queued.parts.push(message!);
+      else if (queued) queued.parts = message ? [message] : [];
+      else link.waiting.set(topic, { parts: message ? [message] : [], keep });
+      if (!link.paused) this.flush(link);
+    }
+  }
+
+  /** Bekleyenleri aracının sınırını aşmadan yollar. */
+  private flush(link: Link): void {
+    link.paused = false;
+    for (const [topic, { parts, keep }] of link.waiting) {
+      if (link.limit < Infinity) {
+        const now = Date.now();
+        const wait = link.sentAt.length < link.limit ? 0 : link.sentAt[0]! + SECOND - now;
+        if (wait > 0) {
+          link.paused = true;
+          this.options.later(wait, () => this.flush(link));
+          return;
+        }
+        if (link.sentAt.push(now) > link.limit) link.sentAt.shift();
+      }
+      link.waiting.delete(topic);
+      link.mqtt?.publish(this.prefix + topic, join(parts), keep);
+    }
   }
 
   private open(link: Link): void {
@@ -123,6 +198,7 @@ export class Relay {
       onClose: () => {
         link.mqtt = null;
         link.ready = false;
+        link.waiting.clear();
         const wait = Math.min(15_000, 600 * 2 ** link.failures++) * (0.7 + Math.random() * 0.6);
         later(wait, () => this.open(link));
       },
@@ -131,19 +207,21 @@ export class Relay {
 
   private receive(topic: string, payload: Bytes): void {
     this.inbox = this.inbox.then(async () => {
-      let data: unknown;
+      let messages: unknown[] = [undefined];
       if (payload.length > 0) {
         try {
-          data = await this.unseal(payload);
+          messages = await Promise.all(split(payload).map((part) => this.unseal(part)));
         } catch {
           // Bizim şifremizle yazılmamış: herkese açık kanala düşen yabancı mesaj.
           return;
         }
       }
-      try {
-        this.options.onMessage(topic, data);
-      } catch (error) {
-        console.error('Mesaj işlenemedi', topic, error);
+      for (const data of messages) {
+        try {
+          this.options.onMessage(topic, data);
+        } catch (error) {
+          console.error('Mesaj işlenemedi', topic, error);
+        }
       }
     });
   }

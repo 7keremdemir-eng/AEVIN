@@ -34,8 +34,8 @@ export interface Options {
   settings?: Partial<Settings>;
   /** Animasyonları kapat: uzun maçlar hızlı bitsin. */
   calm?: boolean;
-  /** Pages sürümünde kullanılacak aktarıcılar. */
-  relays?: string;
+  /** Pages sürümünde kullanılacak aktarıcılar; yoksa gerçekleri. */
+  relays?: string | undefined;
 }
 
 let counter = 0;

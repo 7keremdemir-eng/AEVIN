@@ -1,7 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
+/** Pages sürümü yereldeki yerine gerçek aktarıcılarla sınanır. */
+const realRelays = !!process.env.E2E_REAL_RELAYS;
+// Buluşma yeri site adresinden türer: gerçek ağda her koşu kendi adresini kullanır.
+process.env.E2E_PAGES_PORT ??= String(realRelays ? 20_000 + Math.floor(Math.random() * 20_000) : 4174);
+
 const port = Number(process.env.E2E_PORT ?? 4173);
-const pagesPort = Number(process.env.E2E_PAGES_PORT ?? 4174);
+const pagesPort = Number(process.env.E2E_PAGES_PORT);
 const baseURL = process.env.E2E_URL ?? `http://localhost:${port}`;
 const pagesURL = `http://localhost:${pagesPort}/tavla/`;
 
@@ -30,7 +35,7 @@ export default defineConfig({
     },
   },
   webServer: [
-    ...(process.env.E2E_URL
+    ...(process.env.E2E_URL || realRelays
       ? []
       : [
           {

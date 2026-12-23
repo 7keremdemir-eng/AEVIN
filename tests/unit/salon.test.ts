@@ -94,6 +94,24 @@ describe('aktarıcı', () => {
     await vi.waitFor(() => expect(a.got.at(-1)).toEqual(['salon', { t: 'gone', from: b.clientId }]));
   });
 
+  test('hız sınırı olan aracıda da hiçbir mesaj kaybolmaz', async () => {
+    const urls = [`${base}/e?sinir=10#8`];
+    const a = join(urls, ['salon']);
+    const b = join(urls, ['x', 'y']);
+    await Promise.all([a.ready, b.ready]);
+    for (let n = 0; n < 40; n++) {
+      a.relay.send(n % 2 ? 'x' : 'y', n);
+      a.relay.send(`oda/${n % 3}`, n, true);
+    }
+    const heard = (topic: string) => b.got.flatMap(([t, n]) => (t === topic ? [n as number] : []));
+    const twenty = (from: number) => Array.from({ length: 20 }, (_, i) => from + i * 2);
+    await vi.waitFor(() => expect([heard('y'), heard('x')]).toEqual([twenty(0), twenty(1)]), 5000);
+    // Saklanan kayıtların ara hâlleri atlanabilir, sonuncusu atlanamaz.
+    const late = join(urls, ['oda/+']);
+    await vi.waitFor(() => expect(late.got).toHaveLength(3), 5000);
+    expect(Object.fromEntries(late.got)).toEqual({ 'oda/0': 39, 'oda/1': 37, 'oda/2': 38 });
+  });
+
   test('başka sitenin mesajları duyulmaz', async () => {
     const urls = [`${base}/d`];
     const a = join(urls, ['x'], 'bir');

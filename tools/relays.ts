@@ -73,21 +73,12 @@ async function check(url: string): Promise<string> {
   }
   trips.sort((x, y) => x - y);
 
-  // Peş peşe yirmi mesaj sırasıyla ve eksiksiz gelmeli; gelmiyorsa saniyede beşi dene.
-  const series = async (label: string, wait: number): Promise<number[]> => {
-    for (let i = 0; i < 20; i++) {
-      a.relay.send('salon', { [label]: i });
-      if (wait > 0) await pause(wait);
-    }
-    await pause(1500);
-    return b.got.flatMap(({ data }) => (data as Record<string, number>)[label] ?? []);
-  };
-  const all = Array.from({ length: 20 }, (_, i) => i).join();
-  const burst = await series('hizli', 0);
-  if (burst.join() !== all) {
-    const slow = await series('yavas', 200);
-    throw new Error(`peş peşe 20 mesajdan gelenler [${burst}], saniyede beş yollanınca [${slow}]`);
-  }
+  // Kalabalık masa: peş peşe altmış mesaj sırasıyla ve eksiksiz gelmeli.
+  const series = Array.from({ length: 60 }, (_, i) => i);
+  for (const i of series) a.relay.send('salon', { i });
+  await pause(3000);
+  const came = b.got.flatMap(({ data }) => (data as { i?: number }).i ?? []);
+  if (came.join() !== series.join()) throw new Error(`peş peşe 60 mesajdan gelenler: ${came}`);
 
   const noise = Array.from({ length: 40_000 }, () => Math.random().toString(36)[2]).join('');
   a.relay.send('defter', { noise }, true);
