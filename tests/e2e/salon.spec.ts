@@ -108,8 +108,9 @@ test('aktarıcı yoksa bota karşı oynanır, gelince arkadaşlara bağlanılır
   await expect(a.page.locator('.account')).toContainText(a.name);
   const link = await a.createRoom('1');
 
-  await expect(notice).toBeHidden({ timeout: 25_000 });
+  // Linkle gelen, aktarıcı açılana dek bekler; "oda yok" denmez.
   const b = await Player.open(browser, 'Zeynep', { relays: relay });
+  await expect(notice).toBeHidden({ timeout: 25_000 });
   await b.joinByLink(link);
   await Promise.all([a, b].map((p) => p.until(playing)));
 });

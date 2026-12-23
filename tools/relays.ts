@@ -16,12 +16,12 @@ class Peer {
   readonly relay: Relay;
   private linked = false;
 
-  constructor(url: string, name: string, id: string) {
+  constructor(url: string, name: string, id: string, topics = ['salon']) {
     this.relay = new Relay({
       urls: [url],
       name,
       clientId: `tavla-${id}-${randomUUID().slice(0, 8)}`,
-      topics: ['salon'],
+      topics,
       will: { topic: 'salon', data: `gitti:${id}` },
       later,
       onLink: () => {
@@ -86,9 +86,7 @@ async function check(url: string): Promise<string> {
   a.relay.send('oda/IKI', 'silinecek', true);
   a.relay.forget('oda/IKI');
   await pause(500);
-  const late = new Peer(url, name, 'c');
-  late.relay.watch('defter');
-  late.relay.watch('oda/+');
+  const late = new Peer(url, name, 'c', ['defter', 'oda/+']);
   await late.ready();
   await late.receive(
     (data, topic) => topic === 'defter' && (data as { noise: string }).noise === noise,

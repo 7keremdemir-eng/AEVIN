@@ -7,7 +7,7 @@ export interface MqttOptions {
   clientId: string;
   /** Bağlantı kopunca aracının bizim adımıza yayınlayacağı mesaj. */
   will: { topic: string; payload: Bytes };
-  topics: Iterable<string>;
+  topics: string[];
   later: Later;
   /** Abonelikler kuruldu. */
   onReady(): void;
@@ -20,7 +20,6 @@ const CONNACK = 0x20;
 const PUBLISH = 0x30;
 const SUBSCRIBE = 0x82;
 const SUBACK = 0x90;
-const UNSUBSCRIBE = 0xa2;
 const PINGREQ = 0xc0;
 
 const KEEP_ALIVE = 12;
@@ -68,7 +67,6 @@ function packet(head: number, ...parts: Bytes[]): Bytes {
 export class Mqtt {
   private readonly socket: WebSocket;
   private pending: Bytes = new Uint8Array(0);
-  private packetId = 0;
   private ready = false;
   private ended = false;
   private heard = Date.now();
@@ -87,15 +85,6 @@ export class Mqtt {
 
   publish(topic: string, payload: Bytes, keep: boolean): void {
     this.write(packet(PUBLISH | (keep ? 1 : 0), field(topic), payload));
-  }
-
-  subscribe(topics: Iterable<string>): void {
-    const list = [...topics].flatMap((topic) => [field(topic), Uint8Array.of(0)]);
-    this.write(packet(SUBSCRIBE, this.nextId(), ...list));
-  }
-
-  unsubscribe(topic: string): void {
-    this.write(packet(UNSUBSCRIBE, this.nextId(), field(topic)));
   }
 
   /** Uykudan dönünce hat açık görünüp ölmüş olabilir: yokla, ses yoksa kapat. */
@@ -119,9 +108,10 @@ export class Mqtt {
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send(data);
   }
 
-  private nextId(): Bytes {
-    this.packetId = (this.packetId % 65535) + 1;
-    return Uint8Array.of(this.packetId >> 8, this.packetId & 255);
+  private subscribe(): void {
+    const packetId = Uint8Array.of(0, 1);
+    const topics = this.options.topics.flatMap((topic) => [field(topic), Uint8Array.of(0)]);
+    this.write(packet(SUBSCRIBE, packetId, ...topics));
   }
 
   private hello(): Bytes {
@@ -172,7 +162,7 @@ export class Mqtt {
     switch (head & 0xf0) {
       case CONNACK:
         if (body[1] !== 0) this.end();
-        else this.subscribe(this.options.topics);
+        else this.subscribe();
         return;
       case SUBACK:
         if (this.ready) return;

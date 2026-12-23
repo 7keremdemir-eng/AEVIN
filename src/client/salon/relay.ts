@@ -46,7 +46,6 @@ async function through(data: Bytes, stream: CompressionStream | DecompressionStr
  */
 export class Relay {
   private readonly links: Link[];
-  private readonly topics: Set<string>;
   private readonly prefix: string;
   private key!: CryptoKey;
   private will!: Bytes;
@@ -58,12 +57,16 @@ export class Relay {
 
   constructor(private readonly options: RelayOptions) {
     this.links = options.urls.map((url) => ({ url, mqtt: null, ready: false, failures: 0 }));
-    this.topics = new Set(options.topics);
     this.prefix = `tavla/${bytesToHex(sha256(utf8ToBytes(`konu:${options.name}`))).slice(0, 20)}/`;
   }
 
   get online(): boolean {
     return this.links.some((link) => link.ready);
+  }
+
+  /** Bütün aracılar ya bağlandı ya da denenip olmadı. */
+  get settled(): boolean {
+    return this.links.every((link) => link.ready || link.failures > 0);
   }
 
   async start(): Promise<void> {
@@ -82,16 +85,6 @@ export class Relay {
   /** Saklanan mesajı siler. */
   forget(topic: string): void {
     this.enqueue(async () => this.publish(topic, new Uint8Array(0), true));
-  }
-
-  watch(topic: string): void {
-    this.topics.add(topic);
-    for (const { mqtt, ready } of this.links) if (ready) mqtt!.subscribe([this.prefix + topic]);
-  }
-
-  unwatch(topic: string): void {
-    this.topics.delete(topic);
-    for (const { mqtt, ready } of this.links) if (ready) mqtt!.unsubscribe(this.prefix + topic);
   }
 
   /** Telefon uykudan döndü: açık görünen hatları yokla, bekleyenleri hemen dene. */
@@ -113,12 +106,12 @@ export class Relay {
 
   private open(link: Link): void {
     if (link.mqtt) return;
-    const { clientId, will, later, onLink } = this.options;
+    const { clientId, topics, will, later, onLink } = this.options;
     link.mqtt = new Mqtt({
       url: link.url,
       clientId,
       will: { topic: this.prefix + will.topic, payload: this.will },
-      topics: [...this.topics].map((topic) => this.prefix + topic),
+      topics: topics.map((topic) => this.prefix + topic),
       later,
       onReady: () => {
         link.ready = true;

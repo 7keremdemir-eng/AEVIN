@@ -83,6 +83,7 @@ const ANSWER = 2400;
 const QUIET = 450;
 const DOUBT = 1500;
 const SOLO = 6000;
+const SETTLE = 3000;
 const ROOMS_KEY = 'tavla.masalar';
 
 const randomHex = (bytes: number): string => bytesToHex(crypto.getRandomValues(new Uint8Array(bytes)));
@@ -126,10 +127,11 @@ export class Salon {
   private readonly endedWires = new Set<string>();
   private readonly doubted = new Map<string, () => void>();
 
-  /** Aracılarda saklanan son defter ve (masaları devralırken) odalar. */
+  /** Aracılarda saklanan son defter ve odaların son hâli; ev sahibi giderse oyun buradan sürer. */
   private kept: KeptLedger | null = null;
+  private readonly rooms = new Map<string, KeptRoom>();
   private rumour = false;
-  private collecting: Map<string, KeptRoom> | null = null;
+  private linkedAt: number | null = null;
   private readonly echoes = new Map<string, () => void>();
   private readonly dirtyRooms = new Set<string>();
   private roomsDue = false;
@@ -145,7 +147,7 @@ export class Salon {
       urls: options.relays ?? PUBLIC_RELAYS,
       name: options.name,
       clientId: `tavla-${this.id}`,
-      topics: ['ev', 'defter', 'salon', `kisi/${this.id}`],
+      topics: ['ev', 'defter', 'oda/+', 'salon', `kisi/${this.id}`],
       will: { topic: 'salon', data: { t: 'gone', from: this.id } satisfies Note },
       later: this.later,
       onLink: () => this.onLink(),
@@ -184,12 +186,20 @@ export class Salon {
     } else if (this.role === 'guest' && now - this.heard > LOST) this.seek(slept ? ANSWER : 0);
 
     if (this.role === 'seek' && !this.relay.reached) {
-      if (now - this.startedAt > SOLO) {
-        this.options.onSolo(true);
-        void this.claim();
-      }
-    } else if (this.claimAt !== null && now >= this.claimAt && this.relay.online) void this.claim();
+      if (now - this.startedAt > SOLO) this.goSolo();
+    } else if (this.claimAt !== null && now >= this.claimAt && this.canClaim(now)) void this.claim();
     this.later(STEP, () => this.step());
+  }
+
+  private goSolo(): void {
+    this.options.onSolo(true);
+    // Arkadaşının masasına gelen, tek başına bir kıraathane açıp "oda yok" dememeli: beklesin.
+    if (!/^#\/(oda|tekrar)\//.test(location.hash)) void this.claim();
+  }
+
+  /** Yavaş aracılar da bağlanmadan karar verme: ev sahibi onlardan birinde olabilir. */
+  private canClaim(now: number): boolean {
+    return this.relay.online && (this.relay.settled || now - this.linkedAt! > SETTLE);
   }
 
   /** Masaları yürüten bu tarayıcının interneti kesildi mi? */
@@ -221,6 +231,7 @@ export class Salon {
 
   private onLink(): void {
     this.options.onSolo(false);
+    this.linkedAt ??= Date.now();
     if (this.role === 'host') {
       if (this.hub) this.publishAll();
       return;
@@ -293,8 +304,9 @@ export class Salon {
     this.role = 'host';
     this.hangUp();
     this.beat();
-    const rooms = await this.fetchRooms();
+    if (this.relay.online) await this.echo();
     if (this.host !== self) return;
+    const rooms = this.lastRooms();
     self.ready = true;
     this.openHub(rooms);
     this.publishAll();
@@ -326,8 +338,9 @@ export class Salon {
     } else if (topic.startsWith('oda/')) {
       const code = topic.slice(4);
       const room = data as KeptRoom | undefined;
-      const known = this.collecting?.get(code);
-      if (room && (!known || newer(room, known))) this.collecting?.set(code, room);
+      const known = this.rooms.get(code);
+      if (!room) this.rooms.delete(code);
+      else if (!known || newer(room, known)) this.rooms.set(code, room);
     } else this.onDirect(data as Direct);
   }
 
@@ -615,24 +628,14 @@ export class Salon {
     }
   }
 
-  /** Masaların saklanan son hâllerini toplar. */
-  private async fetchRooms(): Promise<Map<string, string>> {
+  /** Devralınacak masalar: aracılardan duyulanlar ve gerekirse bu tarayıcıda kalanlar. */
+  private lastRooms(): Map<string, string> {
     const rooms = new Map<string, string>();
     // Bizden sonra kimse ev sahipliği yapmadıysa bu tarayıcıdaki kopya da geçerlidir.
     const local = this.localRooms();
     if (local.epoch >= this.epoch - 1) for (const [code, state] of local.rooms) rooms.set(code, state);
-    if (!this.relay.online) return rooms;
-
-    const found = new Map<string, KeptRoom>();
-    this.collecting = found;
-    this.relay.watch('oda/+');
-    await this.echo();
-    await new Promise<void>((resolve) => this.later(300, resolve));
-    this.relay.unwatch('oda/+');
-    this.collecting = null;
-
     const { kept } = this;
-    for (const [code, room] of found) {
+    for (const [code, room] of this.rooms) {
       const alive = !kept || kept.rooms.includes(code) || newer(room, kept);
       if (alive && (!rooms.has(code) || newer(room, local))) rooms.set(code, room.state);
     }

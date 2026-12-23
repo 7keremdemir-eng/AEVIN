@@ -17,9 +17,28 @@ Arkadaşlarınla tarayıcıda canlı oynanan tavla. Oda kur, linki gönder; arka
 - **Zar raporu:** Zarlar maçtan önce kilitlenen bir sayıdan üretilir; maç bitince herkes kendi tarayıcısında doğrulayabilir.
 - **Bot:** Kimse yoksa üç seviyede rakip ve ipucu düğmesi.
 
-## Kendi bilgisayarında oyna
+## Oyna
 
-[Node.js](https://nodejs.org) 22.13 ya da üstü yeterli.
+**https://7keremdemir-eng.github.io/Project-gibi-Project/**
+
+Adresi aç, takma ad seç, oda kur, linki gönder. Bu adres GitHub Pages'te ücretsiz durur ve ana dala her gönderimde kendiliğinden güncellenir.
+
+İlk kurulum bir kez yapılır: depo herkese açık olmalı, **Settings → Pages → Source** da **GitHub Actions** seçilmeli.
+
+### Sunucu olmadan nasıl çalışıyor
+
+GitHub Pages yalnızca dosya sunar. Oyunu o an sayfası açık olanlardan birinin tarayıcısı yürütür, diğerleri ücretsiz ve herkese açık MQTT aktarıcıları üstünden ona bağlanır. Yürüten çıkarsa bir başkası masaları birkaç saniyede kaldığı yerden devralır. Skor tablosu herkesin tarayıcısında saklanır ve karşılaştıkça birleşir.
+
+Bilinmesi gerekenler:
+
+- Herkes aynı kıraathaneyi görür: adresi bilen lobiye girebilir.
+- Mesajlar şifreli gider, ama anahtar sitenin kendisindedir. Sohbete gizli bir şey yazma.
+- Oyunu yürüten tarayıcının sahibi isterse hile yapabilir; arkadaş arası oyun için düşünüldü.
+- Aktarıcılar ücretsizdir ve garanti vermez. Üç tanesi birden kullanılır, birinin çalışması yeter. Durumları `npx tsx tools/relays.ts` ile görülür.
+
+## Kendi sunucunda çalıştır
+
+Hile yapılamayan, kaydı tek yerde duran sürüm için [Node.js](https://nodejs.org) 22.13 ya da üstü yeterli:
 
 ```bash
 npm install
@@ -29,36 +48,18 @@ npm start
 
 `http://localhost:3000` adresini aç. Aynı Wi-Fi'daki telefonlar `http://BİLGİSAYARIN-IP-ADRESİ:3000` ile girer. Hesaplar ve puanlar `data/tavla.db` dosyasında durur.
 
-## GitHub'dan geçici link ver
-
-GitHub'ın ücretsiz Codespaces hakkı oyunu GitHub'ın bilgisayarında çalıştırır, ek hesap gerekmez.
-
-1. [Codespace'i aç](https://codespaces.new/7keremdemir-eng/Project-gibi-Project) ve **Create codespace**'e bas. Link açılmazsa depo sayfasında **Code → Codespaces**.
-2. Kurulum bitince oyun kendiliğinden başlar. Alttaki **Ports** sekmesinde 3000 satırına sağ tıkla, **Port Visibility → Public** seç.
-3. Aynı satırdaki adresi kopyala, aç, oda kur ve oda linkini gönder.
-
-Link yalnızca Codespace açıkken çalışır. 30 dakika dokunulmazsa kapanır; bu süre [ayarlardan](https://github.com/settings/codespaces) 4 saate kadar uzar. Yeniden açınca hesaplar ve maçlar durur, ama port tekrar **Public** yapılmalıdır. Kişisel hesaplara ayda 120 çekirdek-saat ücretsizdir ([ayrıntı](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces)).
-
-## Kalıcı adresle ücretsiz yayınla
-
-Uygulama Cloudflare'in **ücretsiz planına** göre hazırlandı; ayar `wrangler.jsonc` dosyasında.
-
-1. [dash.cloudflare.com](https://dash.cloudflare.com) üzerinde ücretsiz hesap aç. Ücretli plan önerilirse geç.
-2. **Workers & Pages → Create → Import a repository** ile bu depoyu seç.
-3. Proje adı `tavla` kalsın. Build command: `npm run build`, deploy command: `npx wrangler deploy`.
-4. Kurulum bitince verilen `…workers.dev` adresini arkadaşlarına gönder.
-
-Ücretsiz planda günde 100.000 istek ve 13.000 GB-sn çalışma süresi var. Sınır aşılırsa işlemler hata verir, sayaç her gece 00:00'da (UTC) sıfırlanır ([ücretler](https://developers.cloudflare.com/durable-objects/platform/pricing/), [sınırlar](https://developers.cloudflare.com/durable-objects/platform/limits/)).
+Aynı sunucu Cloudflare'in ücretsiz planında da çalışacak şekilde hazırlandı (`wrangler.jsonc`): [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Import a repository**, build command `npm run build`, deploy command `npx wrangler deploy`.
 
 ## Geliştirme
 
-| Komut           | Ne yapar                                     |
-| --------------- | -------------------------------------------- |
-| `npm run dev`   | Geliştirme sunucusu, `http://localhost:3000` |
-| `npm run check` | Biçim, tip denetimi ve birim testleri        |
-| `npm run e2e`   | Gerçek tarayıcıda uçtan uca testler          |
+| Komut                 | Ne yapar                                        |
+| --------------------- | ----------------------------------------------- |
+| `npm run dev`         | Geliştirme sunucusu, `http://localhost:3000`    |
+| `npm run check`       | Biçim, tip denetimi ve birim testleri           |
+| `npm run e2e`         | Gerçek tarayıcıda uçtan uca testler             |
+| `npm run build:pages` | GitHub Pages sürümünü `dist/pages` içine derler |
 
-`src/shared` oyun kurallarını, `src/server` oda ve lobi sunucusunu, `src/client` arayüzü, `src/bot` botu içerir. Aynı sunucu çekirdeği hem Node'da hem Cloudflare'de çalışır.
+`src/shared` oyun kurallarını, `src/server` oda ve lobi sunucusunu, `src/client` arayüzü, `src/bot` botu içerir. Aynı sunucu çekirdeği Node'da, Cloudflare'de ve Pages sürümünde tarayıcının içinde (`src/client/salon`) çalışır.
 
 ## Kullanılan işler
 

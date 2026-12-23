@@ -177,10 +177,11 @@ function Overlays() {
           </div>
         )
       )}
-      {solo && status === 'online' && (
+      {solo && (status === 'online' || !greeted) && (
         <div className="notice-bar" role="status">
-          Arkadaşlarına şu an ulaşılamıyor. Bağlantı gelince kendiliğinden düzelir, o zamana kadar bota karşı
-          oynayabilirsin.
+          {greeted
+            ? 'Arkadaşlarına şu an ulaşılamıyor. Bağlantı gelince kendiliğinden düzelir, o zamana kadar bota karşı oynayabilirsin.'
+            : 'Arkadaşlarına şu an ulaşılamıyor, yeniden deneniyor…'}
         </div>
       )}
       <InvitePopup />

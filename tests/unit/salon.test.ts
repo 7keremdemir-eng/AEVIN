@@ -76,9 +76,8 @@ describe('aktarıcı', () => {
     const b = join(urls, ['salon']);
     await b.ready;
     await vi.waitFor(async () => {
-      const late = join(urls, ['salon']);
+      const late = join(urls, ['oda/+']);
       await late.ready;
-      late.relay.watch('oda/+');
       await vi.waitFor(() => expect(late.got).toEqual([['oda/K7', { durum: 'yeni' }]]));
     });
   });

@@ -26,10 +26,24 @@ jobs:
       - run: npm run check
       - name: Aktarıcılar ayakta mı?
         run: npx tsx tools/relays.ts
+
+  e2e:
+    name: Tarayıcı testleri ${{ matrix.shard }}/3
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run e2e -- --trace off
-        env:
-          CI: "true"
+      - run: npm run e2e -- --trace off --shard ${{ matrix.shard }}/3
 
   deploy:
     name: GitHub Pages
