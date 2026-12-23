@@ -34,7 +34,7 @@ Bilinmesi gerekenler:
 - Herkes aynı kıraathaneyi görür: adresi bilen lobiye girebilir.
 - Mesajlar şifreli gider, ama anahtar sitenin kendisindedir. Sohbete gizli bir şey yazma.
 - Oyunu yürüten tarayıcının sahibi isterse hile yapabilir; arkadaş arası oyun için düşünüldü.
-- Aktarıcılar ücretsizdir ve garanti vermez. Üç tanesi birden kullanılır, birinin çalışması yeter. Durumları `npx tsx tools/relays.ts` ile görülür.
+- Aktarıcılar (HiveMQ, shiftr.io, EMQX) ücretsizdir ve garanti vermez. Üçü birden kullanılır, birinin çalışması yeter. Durumları `npx tsx tools/relays.ts` ile görülür.
 
 ## Kendi sunucunda çalıştır
 

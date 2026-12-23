@@ -86,3 +86,6 @@ jobs:
           path: dist/pages
       - id: deployment
         uses: actions/deploy-pages@v5
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Yayındaki site açılıyor mu?
+        run: npx tsx tools/live.ts ${{ steps.deployment.outputs.page_url }}
