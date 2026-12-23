@@ -1,0 +1,438 @@
+import { describe, expect, it } from 'vitest';
+import { CLAIM_AFTER } from '../../src/server/core/room';
+import {
+  commitment,
+  decodeBoard,
+  diceAt,
+  encodeBoard,
+  isValidBoard,
+  legalMoves,
+  type Side,
+} from '../../src/shared/engine';
+import { RULESETS } from '../../src/shared/options';
+import type { Profile, Replay } from '../../src/shared/protocol';
+import { board } from './helpers';
+import { type Client, World } from './world';
+
+const auto = { roll: true, bearOff: true, forced: true, done: true };
+const manual = { roll: false, bearOff: false, forced: false, done: false };
+
+/** İki oyuncuyu masaya oturtup açılış zarlarının sonuna kadar getirir. */
+function seat(world: World, options: Parameters<Client['create']>[0] = {}) {
+  const a = world.player('Kerem');
+  const b = world.player('Ali');
+  const code = a.create(options);
+  b.enter(code);
+  b.sit();
+  world.advance(3000);
+  while (a.match.game.phase === 'opening') world.advance(500);
+  return { a, b, code, by: (side: Side) => (side === 0 ? a : b) };
+}
+
+/** İstemci gibi davranıp ilk yasal hamleleri oynayarak eli bitirir. */
+function playTurn(by: (s: Side) => Client) {
+  const game = by(0).match.game;
+  const player = by(game.turn);
+  if (game.phase === 'roll') player.send({ t: 'roll' });
+  for (let i = 0; i < 4; i++) {
+    const g = player.match.game;
+    if (g.phase !== 'move') return;
+    const [move] = legalMoves(decodeBoard(g.board), g.turn, g.left, g.frozen, RULESETS.turkish);
+    if (!move) break;
+    player.send({ t: 'move', from: move.from, die: move.die, cid: i });
+  }
+  if (player.match.game.phase === 'move') player.send({ t: 'commit' });
+}
+
+describe('oda ve davet', () => {
+  it('linkle gelen arkadaş oturur, maç kendiliğinden başlar', () => {
+    const world = new World();
+    const { a, b } = seat(world);
+    expect(a.room.status).toBe('playing');
+    expect(b.match.game.phase).toBe('roll');
+    expect(a.match.game.opening.at(-1)![0]).not.toBe(a.match.game.opening.at(-1)![1]);
+    expect(world.errors).toEqual([]);
+  });
+
+  it('oda kurucusu uzaktayken (WhatsApp açıkken) maç başlamaz, dönünce başlar', () => {
+    const world = new World();
+    const a = world.player('Kerem');
+    const code = a.create();
+    a.drop();
+    const b = world.player('Ali');
+    b.enter(code);
+    b.sit();
+    world.advance(10_000);
+    expect(b.room.status).toBe('waiting');
+    a.reconnect();
+    a.enter(code);
+    expect(b.room.status).toBe('starting');
+    world.advance(3000);
+    expect(b.room.status).toBe('playing');
+  });
+
+  it('dolu odaya giren izleyici olur, oturamaz ama canlı izler ve yazar', () => {
+    const world = new World();
+    const { a, code, by } = seat(world);
+    const c = world.player('Yancı');
+    c.enter(code);
+    expect(() => c.sit()).toThrow(/izleyebilirsin/);
+    expect(a.room.watchers.map((w) => w.name)).toEqual(['Yancı']);
+    playTurn(by);
+    expect(c.match).toEqual(a.match);
+    c.send({ t: 'chat', text: 'Kapı yap kapı!' });
+    expect(a.last('chat')!.msg.text).toBe('Kapı yap kapı!');
+    expect(a.last('chat')!.msg.side).toBeUndefined();
+    // Takma adı olmayan ziyaretçi de izleyebilir ama yazamaz.
+    const guest = world.client();
+    guest.enter(code);
+    expect(a.room.guests).toBe(1);
+    guest.send({ t: 'chat', text: 'selam' });
+    expect(guest.last('toast')!.text).toMatch(/takma ad/i);
+  });
+
+  it('gizli oda lobide görünmez, açık oda canlı güncellenir', () => {
+    const world = new World();
+    const watcher = world.player('Bakan');
+    watcher.send({ t: 'lobby.watch', on: true });
+    const a = world.player('Kerem');
+    const hidden = a.create({ visibility: 'private' });
+    world.advance(1000);
+    expect(JSON.stringify(watcher.inbox)).not.toContain(hidden);
+    const open = a.create();
+    world.advance(1000);
+    expect(watcher.last('lobby+')!.rooms?.map((r) => r.code)).toEqual([open]);
+    a.drop();
+    world.advance(1000);
+    expect(watcher.last('lobby+')!.gone).toEqual([open]);
+  });
+
+  it('hızlı eşleşme bekleyen odaya oturtur', () => {
+    const world = new World();
+    const a = world.player('Kerem');
+    const code = a.create();
+    const b = world.player('Ali');
+    expect(b.request<{ code: string }>({ t: 'room.quick', seed: 'ab'.repeat(16) }).code).toBe(code);
+    world.advance(3000);
+    expect(a.room.status).toBe('playing');
+  });
+
+  it('davet hedefe ulaşır, link önizlemesi oyuncunun adını taşır', () => {
+    const world = new World();
+    const a = world.player('Kerem');
+    const b = world.player('Ali');
+    const code = a.create();
+    a.request({ t: 'room.invite', to: b.id });
+    expect(b.last('invite')!.invite).toMatchObject({ code, from: { name: 'Kerem' } });
+    expect(world.hub.preview(code)!.title).toBe('Kerem seni tavlaya çağırıyor');
+    expect(world.hub.preview('YOKYOK')).toBeNull();
+  });
+});
+
+describe('oyun akışı', () => {
+  it('sırası olmayan zar atamaz, kural dışı hamle reddedilip durum düzeltilir', () => {
+    const world = new World();
+    const { a, by } = seat(world);
+    const turn = a.match.game.turn;
+    const wrong = by(turn === 0 ? 1 : 0);
+    wrong.send({ t: 'roll' });
+    expect(wrong.last('toast')!.text).toMatch(/Sıra sende değil/);
+    expect(a.match.game.phase).toBe('roll');
+    const right = by(turn);
+    right.send({ t: 'roll' });
+    const before = right.match.game.board;
+    right.send({ t: 'move', from: 1, die: 6, cid: 1 });
+    expect(right.inbox.at(-1)!.t).toBe('room');
+    expect(right.match.game.board).toBe(before);
+  });
+
+  it('geri al, elin başına kadar döner; el bitmeden onaylanamaz', () => {
+    const world = new World();
+    const { a, b, by } = seat(world);
+    for (const p of [a, b]) p.send({ t: 'auto', auto: manual });
+    const player = by(a.match.game.turn);
+    player.send({ t: 'roll' });
+    const { board: start, left } = player.match.game;
+    player.send({ t: 'commit' });
+    expect(player.last('toast')!.text).toMatch(/Oynanacak zarın var/);
+    const g = player.match.game;
+    const [move] = legalMoves(decodeBoard(g.board), g.turn, g.left, 0, RULESETS.turkish);
+    player.send({ t: 'move', from: move!.from, die: move!.die, cid: 1 });
+    expect(player.match.game.board).not.toBe(start);
+    player.send({ t: 'undo', cid: 2 });
+    expect(player.match.game.board).toBe(start);
+    expect(player.match.game.left).toEqual(left);
+  });
+
+  it('mars 2 puan yazar, maç hedefe ulaşınca biter ve puanlar işlenir', () => {
+    const world = new World();
+    const { a, b, by, code } = seat(world, { target: 3 });
+    const winning = (side: Side) => {
+      const last = board({ 1: 1 }, { 13: 15 });
+      const flipped = board({ 13: 15 }, { 1: 1 });
+      world.hub.roomByCode(code)!.arrange({
+        phase: 'roll',
+        turn: side,
+        board: encodeBoard(side === 0 ? last : flipped),
+      });
+      by(side).send({ t: 'roll' });
+      const g = by(side).match.game;
+      if (g.phase === 'move') by(side).send({ t: 'move', from: 1, die: g.left[0]!, cid: 1 });
+      world.advance(2500);
+    };
+    winning(0);
+    expect(a.match.score).toEqual([2, 0]);
+    expect(a.match.games[0]!.result).toMatchObject({ kind: 'gammon', points: 2, winner: 0 });
+    expect(a.match.fair.server).toBeNull();
+    a.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    b.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    // Türk usulünde kazanan başlar.
+    expect(a.match.game).toMatchObject({ no: 2, phase: 'roll', turn: 0 });
+    winning(0);
+    expect(a.match).toMatchObject({ winner: 0, score: [4, 0], endReason: 'normal' });
+    expect(a.room.status).toBe('finished');
+    const [up, down] = a.match.ratingChange!;
+    expect(up).toBeGreaterThan(0);
+    expect(down).toBeCloseTo(-up);
+    expect(a.last('me')!.me!.rating).toBe(Math.round(1500 + up));
+
+    // Zarların tamamı açıklanan tohumdan yeniden hesaplanabilir.
+    const { fair } = a.match;
+    expect(commitment(fair.server!)).toBe(fair.commit);
+    expect(diceAt(fair.server!, fair.client, 0)).toEqual(
+      a.all('g').flatMap((m) => (m.ev.k === 'opening' ? m.ev.rolls : []))[0],
+    );
+
+    const board1 = a.request<{ name: string; gammons: number }[]>({ t: 'leaderboard', period: 'week' });
+    expect(board1.map((r) => r.name)).toEqual(['Kerem', 'Ali']);
+    expect(board1[0]!.gammons).toBe(2);
+    const profile = a.request<Profile>({ t: 'profile', user: a.id });
+    expect(profile).toMatchObject({ position: 1, wins: 1, losses: 0, gammonsWon: 2, streak: 1 });
+    expect(profile.rivals[0]).toMatchObject({ wins: 1, losses: 0 });
+    const replay = a.request<Replay>({ t: 'replay', match: profile.matches[0]!.id });
+    expect(replay.games).toHaveLength(2);
+
+    a.send({ t: 'ready', seed: 'ef'.repeat(16) });
+    expect(a.room.status).toBe('finished');
+    b.send({ t: 'ready', seed: 'ef'.repeat(16) });
+    expect(a.room.status).toBe('playing');
+    expect(a.match.score).toEqual([0, 0]);
+    expect(a.room.headToHead).toEqual([1, 0]);
+    expect(world.errors).toEqual([]);
+  });
+
+  it('oto toplama ve oto zar, iki taraf da eve girince oyunu kendiliğinden bitirir', () => {
+    const world = new World(5);
+    const { a, b, code } = seat(world, { target: 1 });
+    for (const p of [a, b]) p.send({ t: 'auto', auto: { ...manual, bearOff: true } });
+    world.hub.roomByCode(code)!.arrange({
+      phase: 'roll',
+      turn: 0,
+      board: encodeBoard(board({ 6: 5, 5: 5, 4: 5 }, { 6: 5, 5: 5, 4: 5 })),
+    });
+    world.advance(120_000);
+    expect(a.match.winner).not.toBeNull();
+    expect(a.match.games[0]!.turns).toBeGreaterThan(10);
+  });
+
+  it('kapalı eve giremeyen el "gele" sayılıp kendiliğinden geçer', () => {
+    const world = new World();
+    const { a, code } = seat(world);
+    world.hub.roomByCode(code)!.arrange({
+      phase: 'roll',
+      turn: 0,
+      board: encodeBoard(board({ 25: 1, 13: 14 }, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 3 })),
+    });
+    a.send({ t: 'roll' });
+    world.advance(4000);
+    const commit = a.all('g').findLast((m) => m.ev.k === 'commit')!;
+    expect(commit.ev).toMatchObject({ passed: true, side: 0 });
+    expect(a.match.game.turn).toBe(1);
+    expect(a.match.stats[0].passes).toBe(1);
+  });
+});
+
+describe('katlama küpü', () => {
+  const international = { rules: RULESETS.international, target: 5 };
+
+  it('kabul edilince değer ikiye katlanır ve küp el değiştirir', () => {
+    const world = new World();
+    const { a, by, code } = seat(world, international);
+    world.hub.roomByCode(code)!.arrange({ phase: 'roll', turn: 0, dice: null, left: [], moves: [] });
+    a.send({ t: 'double' });
+    expect(a.match.game.phase).toBe('double');
+    a.send({ t: 'answer', take: true });
+    expect(a.last('toast')!.text).toMatch(/rakibinde/);
+    by(1).send({ t: 'answer', take: true });
+    expect(a.match.game).toMatchObject({ cube: 2, cubeOwner: 1, phase: 'roll', turn: 0 });
+    a.send({ t: 'double' });
+    expect(a.last('toast')!.text).toMatch(/katlayamazsın/);
+  });
+
+  it('reddedilince katlayan eski değer kadar puan alır', () => {
+    const world = new World();
+    const { a, b, code } = seat(world, international);
+    world.hub.roomByCode(code)!.arrange({ phase: 'roll', turn: 1, dice: null, left: [], moves: [] });
+    b.send({ t: 'double' });
+    a.send({ t: 'answer', take: false });
+    expect(b.match.score).toEqual([0, 1]);
+    expect(b.match.games[0]!.result.reason).toBe('drop');
+  });
+});
+
+describe('süre, kopma ve terk', () => {
+  it('süre dolunca el sistem tarafından oynanır, üçüncüde maç kaybedilir', () => {
+    const world = new World();
+    const { a, b } = seat(world, { turnSeconds: 30 });
+    for (const p of [a, b]) p.send({ t: 'auto', auto: manual });
+    world.advance(34_000);
+    expect(a.all('g').some((m) => m.ev.k === 'timeout' && m.ev.count === 1)).toBe(true);
+    world.advance(400_000);
+    expect(a.match.endReason).toBe('timeout');
+    expect(world.errors).toEqual([]);
+  });
+
+  it('kopan oyuncu kaldığı yerden devam eder; çok beklerse rakip galibiyeti alabilir', () => {
+    const world = new World();
+    const { a, b, by, code } = seat(world);
+    playTurn(by);
+    b.drop();
+    expect(a.room.seats[1]).toMatchObject({ connected: false });
+    a.send({ t: 'claim' });
+    expect(a.last('toast')!.text).toMatch(/beklemelisin/);
+    b.reconnect();
+    expect(b.last('welcome')!.activeRoom).toBe(code);
+    b.enter(code);
+    expect(b.match.game).toEqual(a.match.game);
+    b.drop();
+    world.advance(CLAIM_AFTER + 1);
+    a.send({ t: 'claim' });
+    expect(a.match).toMatchObject({ winner: 0, endReason: 'left' });
+  });
+
+  it('sunucu yeniden başlasa da maç, zarlar ve puan kaldığı yerden sürer', () => {
+    const world = new World();
+    const { a, b, by, code } = seat(world, { turnSeconds: 60 });
+    for (let i = 0; i < 5; i++) playTurn(by);
+    const before = structuredClone(a.match.game);
+    world.advance(5000);
+    const player = by(before.turn);
+    player.send({ t: 'roll' });
+    const rolled = a.match.game.dice;
+    world.restart();
+    for (const p of [a, b]) {
+      p.reconnect();
+      p.enter(code);
+    }
+    expect(a.match.game.dice).toEqual(rolled);
+    expect(a.match.game.board).toBe(before.board);
+    expect(a.match.paused).toBe(false);
+    for (let i = 0; i < 5; i++) {
+      playTurn(by);
+      world.advance(3000);
+    }
+    expect(world.errors).toEqual([]);
+  });
+
+  it('masada kimse kalmayınca saat durur', () => {
+    const world = new World();
+    const { a, b, code } = seat(world, { turnSeconds: 30 });
+    a.drop();
+    b.drop();
+    world.advance(3_600_000);
+    a.reconnect();
+    a.enter(code);
+    expect(a.match.winner).toBeNull();
+    expect(a.match.turnEndsAt! - world.time).toBeGreaterThan(20_000);
+  });
+
+  it('terk eden maçı kaybeder; mars ihtimali varken pes etmek rakibin onayına bağlıdır', () => {
+    const world = new World();
+    const { a, b } = seat(world);
+    a.send({ t: 'resign', kind: 'single' });
+    expect(b.match.resignOffer).toEqual({ by: 0, kind: 'single' });
+    b.send({ t: 'resign.answer', accept: false });
+    expect(b.match.resignOffer).toBeNull();
+    a.send({ t: 'resign', kind: 'gammon' });
+    expect(b.match.score).toEqual([0, 2]);
+    b.send({ t: 'forfeit' });
+    expect(a.match).toMatchObject({ winner: 0, endReason: 'left' });
+  });
+});
+
+describe('botlar', () => {
+  it.each(['easy', 'medium', 'hard'] as const)(
+    '%s bot oyunu hatasız sonuna kadar oynar',
+    (level) => {
+      const world = new World(level.length);
+      const a = world.player('Kerem');
+      a.create({ target: 1 }, level);
+      a.send({ t: 'auto', auto });
+      for (let i = 0; i < 600 && a.room.status !== 'finished'; i++) {
+        world.advance(1000);
+        const started = a.inbox.some((m) => m.t === 'g');
+        if (started && a.match.game.phase === 'move' && a.match.game.turn === 0) playTurn(() => a);
+      }
+      expect(a.match.winner).not.toBeNull();
+      expect(a.match.ratingChange).toBeNull();
+      for (const m of a.all('g')) expect(isValidBoard(decodeBoard(m.m.game.board))).toBe(true);
+      expect(world.errors).toEqual([]);
+    },
+    60_000,
+  );
+
+  it('bota karşı ipucu verilir, insana karşı verilmez', () => {
+    const world = new World(3);
+    const { a, by } = seat(world);
+    const player = by(a.match.game.turn);
+    player.send({ t: 'roll' });
+    expect(() => player.request({ t: 'hint' })).toThrow(/bota karşı/);
+  });
+});
+
+describe('kimlik ve güvenlik', () => {
+  it('takma adlar Türkçe harf ve büyük/küçük farkıyla çalınamaz', () => {
+    const world = new World();
+    world.player('Şükrü');
+    expect(() => world.player('sukru')).toThrow(/alınmış/);
+    expect(() => world.player('ŞÜKRÜ ')).toThrow(/alınmış/);
+    expect(() => world.player('Usta Şevket')).toThrow(/alınmış/);
+    expect(() => world.player('x')).toThrow(/en az 2/);
+    expect(() => world.player('<script>')).toThrow(/yalnızca harf/);
+  });
+
+  it('cihaz koduyla ikinci cihaz aynı hesaba bağlanır, kod tek kullanımlıktır', () => {
+    const world = new World();
+    const phone = world.player('Kerem');
+    const { code } = phone.request<{ code: string }>({ t: 'device.code' });
+    const laptop = world.client();
+    const { token } = laptop.request<{ token: string }>({ t: 'device.link', code });
+    expect(laptop.last('me')!.me!.id).toBe(phone.id);
+    expect(token).not.toBe(phone.token);
+    expect(() => world.client().request({ t: 'device.link', code })).toThrow(/yanlış/);
+  });
+
+  it('bozuk, dev ve hızlı mesajlar sunucuyu düşürmez', () => {
+    const world = new World();
+    const c = world.player('Kerem');
+    for (const junk of ['', '{', '[]', 'null', '{"t":"move"}', '{"t":"__proto__"}', '{"t":"register"}'])
+      c.raw(junk);
+    c.create();
+    for (let i = 0; i < 50; i++) c.send({ t: 'chat', text: `mesaj ${i}` });
+    expect(c.all('chat').filter((m) => m.msg.kind === 'text').length).toBeLessThan(10);
+    c.raw('x'.repeat(5000));
+    expect(c.open).toBe(false);
+    expect(world.errors).toEqual([]);
+  });
+
+  it('sessiz kalan ölü bağlantı kapatılır', () => {
+    const world = new World();
+    const c = world.player('Kerem');
+    world.advance(90_000);
+    expect(c.open).toBe(true);
+    c.silent = true;
+    world.advance(90_000);
+    expect(c.open).toBe(false);
+    expect(world.hub.stats().connections).toBe(0);
+  });
+});
