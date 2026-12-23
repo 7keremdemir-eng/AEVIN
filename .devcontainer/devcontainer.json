@@ -1,0 +1,10 @@
+{
+  "name": "Tavla",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm ci && npm run build",
+  "postAttachCommand": { "tavla": "npm start" },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Tavla", "onAutoForward": "notify" }
+  }
+}

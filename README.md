@@ -29,7 +29,17 @@ npm start
 
 `http://localhost:3000` adresini aç. Aynı Wi-Fi'daki telefonlar `http://BİLGİSAYARIN-IP-ADRESİ:3000` ile girer. Hesaplar ve puanlar `data/tavla.db` dosyasında durur.
 
-## İnternete ücretsiz aç
+## GitHub'dan geçici link ver
+
+GitHub'ın ücretsiz Codespaces hakkı oyunu GitHub'ın bilgisayarında çalıştırır, ek hesap gerekmez.
+
+1. [Codespace'i aç](https://codespaces.new/7keremdemir-eng/Project-gibi-Project) ve **Create codespace**'e bas. Link açılmazsa depo sayfasında **Code → Codespaces**.
+2. Kurulum bitince oyun kendiliğinden başlar. Alttaki **Ports** sekmesinde 3000 satırına sağ tıkla, **Port Visibility → Public** seç.
+3. Aynı satırdaki adresi kopyala, aç, oda kur ve oda linkini gönder.
+
+Link yalnızca Codespace açıkken çalışır. 30 dakika dokunulmazsa kapanır; bu süre [ayarlardan](https://github.com/settings/codespaces) 4 saate kadar uzar. Yeniden açınca hesaplar ve maçlar durur, ama port tekrar **Public** yapılmalıdır. Kişisel hesaplara ayda 120 çekirdek-saat ücretsizdir ([ayrıntı](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces)).
+
+## Kalıcı adresle ücretsiz yayınla
 
 Uygulama Cloudflare'in **ücretsiz planına** göre hazırlandı; ayar `wrangler.jsonc` dosyasında.
 
@@ -42,11 +52,11 @@ Uygulama Cloudflare'in **ücretsiz planına** göre hazırlandı; ayar `wrangler
 
 ## Geliştirme
 
-| Komut | Ne yapar |
-| --- | --- |
-| `npm run dev` | Geliştirme sunucusu, `http://localhost:3000` |
-| `npm run check` | Biçim, tip denetimi ve birim testleri |
-| `npm run e2e` | Gerçek tarayıcıda uçtan uca testler |
+| Komut           | Ne yapar                                     |
+| --------------- | -------------------------------------------- |
+| `npm run dev`   | Geliştirme sunucusu, `http://localhost:3000` |
+| `npm run check` | Biçim, tip denetimi ve birim testleri        |
+| `npm run e2e`   | Gerçek tarayıcıda uçtan uca testler          |
 
 `src/shared` oyun kurallarını, `src/server` oda ve lobi sunucusunu, `src/client` arayüzü, `src/bot` botu içerir. Aynı sunucu çekirdeği hem Node'da hem Cloudflare'de çalışır.
 
