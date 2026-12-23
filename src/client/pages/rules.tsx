@@ -1,0 +1,122 @@
+import { ALL_DICE_NAMES } from '../../shared/engine';
+import { DieFace } from '../game/panel';
+import { useTitle } from '../ui/hooks';
+import { MiniBoard } from '../ui/mini-board';
+
+export default function RulesPage() {
+  useTitle('Tavla kuralları · Tavla');
+  return (
+    <main className="page rules">
+      <h1>Tavla nasıl oynanır?</h1>
+      <figure>
+        <MiniBoard board={null} />
+        <figcaption>
+          Başlangıç dizilişi. Pulların saat yönünün tersine dolanıp sağ alttaki evine gelir.
+        </figcaption>
+      </figure>
+
+      <section>
+        <h2>Amaç</h2>
+        <p>
+          On beş pulunu kendi evine (son altı haneye) getirip rakipten önce toplamak. Alttaki oyuncunun evi
+          sağ alttaki altı hanedir; rakibin evi tam karşısındadır.
+        </p>
+      </section>
+
+      <section>
+        <h2>Hamle</h2>
+        <ul>
+          <li>İki zar atılır, her zar ayrı bir hamledir. Aynı pulu iki kez de oynayabilirsin.</li>
+          <li>Çift gelirse aynı sayıyı dört kez oynarsın.</li>
+          <li>Rakibin iki ya da daha çok pulunun durduğu hane kapıdır, oraya konamazsın.</li>
+          <li>
+            Oynayabiliyorsan iki zarı da oynamak zorundasın. Yalnızca biri oynanabiliyorsa büyük olan oynanır.
+            Hiçbiri olmuyorsa el geçer: <strong>gele</strong>.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Kırmak</h2>
+        <p>
+          Hanede tek duran pul açıktır. Rakip üstüne gelirse pul kırılır ve ortadaki çıtaya konur. Kırık pulun
+          varken başka pul oynayamazsın; önce onu rakibin evinden içeri sokman gerekir.
+        </p>
+      </section>
+
+      <section>
+        <h2>Toplamak</h2>
+        <p>
+          Bütün pulların evine girince toplamaya başlarsın. Zar hangi haneyi gösteriyorsa oradan bir pul
+          alınır. O hane boşsa ve daha geride pulun yoksa en arkadaki pul toplanır. Toplarken pulun kırılırsa,
+          o pul yeniden eve gelene kadar toplama durur.
+        </p>
+      </section>
+
+      <section>
+        <h2>Mars</h2>
+        <p>
+          Rakip hiç pul toplayamadan oyunu bitirirsen <strong>mars</strong> olur ve oyun iki puan sayılır.
+        </p>
+      </section>
+
+      <section>
+        <h2>Türk usulü ile uluslararası arasındaki farklar</h2>
+        <div className="table-scroll">
+          <table className="compare">
+            <thead>
+              <tr>
+                <td />
+                <th scope="col">Türk usulü</th>
+                <th scope="col">Uluslararası</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Vur kaç</th>
+                <td>Kendi evinde pul kıran, aynı elde o pulla kaçamaz.</td>
+                <td>Serbest.</td>
+              </tr>
+              <tr>
+                <th scope="row">Katmerli mars</th>
+                <td>Yok, mars en fazla 2 puan.</td>
+                <td>Rakibin pulu evinde ya da kırıkta kaldıysa 3 puan.</td>
+              </tr>
+              <tr>
+                <th scope="row">Katlama küpü</th>
+                <td>Yok.</td>
+                <td>Var. Crawford kuralı uygulanır.</td>
+              </tr>
+              <tr>
+                <th scope="row">İlk el</th>
+                <td>Büyük atan başlar, zarını yeniden atar.</td>
+                <td>Büyük atan, açılıştaki iki zarı oynar.</td>
+              </tr>
+              <tr>
+                <th scope="row">Sonraki oyun</th>
+                <td>Kazanan başlar.</td>
+                <td>Yeniden açılış zarı atılır.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="muted">Oda kurarken bu kuralları tek tek de değiştirebilirsin.</p>
+      </section>
+
+      <section>
+        <h2>Zarların adı</h2>
+        <ul className="dice-names">
+          {ALL_DICE_NAMES.map(({ dice, name }) => (
+            <li key={name}>
+              <span>
+                <DieFace value={dice[0]} size={26} />
+                <DieFace value={dice[1]} size={26} />
+              </span>
+              {name}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  );
+}

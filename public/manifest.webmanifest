@@ -1,0 +1,22 @@
+{
+  "name": "Tavla",
+  "short_name": "Tavla",
+  "description": "Arkadaşlarınla canlı oynayabileceğin gerçekçi tavla.",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d1715",
+  "theme_color": "#0d1715",
+  "categories": ["games", "social"],
+  "icons": [
+    { "src": "/icons/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icons/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icons/maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Skor tablosu", "url": "/siralama" },
+    { "name": "Kurallar", "url": "/kurallar" }
+  ]
+}

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tea" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8f1d08"/><stop offset=".3" stop-color="#e2571c"/>
+      <stop offset=".62" stop-color="#c63a10"/><stop offset="1" stop-color="#7a1505"/>
+    </linearGradient>
+    <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff9a3c" stop-opacity=".55"/><stop offset=".5" stop-color="#b52c08" stop-opacity="0"/>
+      <stop offset="1" stop-color="#4d0c02" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".25" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset=".8" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/>
+    </linearGradient>
+    <radialGradient id="plate" cx=".5" cy=".35" r=".7">
+      <stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#ece6de"/><stop offset="1" stop-color="#c9bfb3"/>
+    </radialGradient>
+    <linearGradient id="cube" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dcd8d0"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="112" rx="50" ry="10" fill="#000" opacity=".22"/>
+  <ellipse cx="64" cy="106" rx="50" ry="13" fill="#b9aea2"/>
+  <ellipse cx="64" cy="103" rx="50" ry="13" fill="url(#plate)"/>
+  <ellipse cx="64" cy="103" rx="45" ry="11" fill="none" stroke="#c4342a" stroke-width="3" stroke-dasharray="7 4.4"/>
+  <ellipse cx="64" cy="103" rx="26" ry="6" fill="#d8d0c6"/>
+  <path d="M41 17C43 40 52 49 51 61C50 72 43 78 44 89C45 99 53 103 64 103C75 103 83 99 84 89C85 78 78 72 77 61C76 49 85 40 87 17Z" fill="#dfeef0" opacity=".28"/>
+  <path d="M42.4 29C45.4 45 53 51 52 61.500C51 72.500 45 78 46 88.500C47 97 54 100.500 64 100.500C74 100.500 81 97 82 88.500C83 78 77 72.500 76 61.500C75 51 82.600 45 85.600 29Z" fill="url(#tea)"/>
+  <path d="M42.4 29C45.4 45 53 51 52 61.500C51 72.500 45 78 46 88.500C47 97 54 100.500 64 100.500C74 100.500 81 97 82 88.500C83 78 77 72.500 76 61.500C75 51 82.600 45 85.600 29Z" fill="url(#deep)"/>
+  <ellipse cx="64" cy="29" rx="21.600" ry="4.600" fill="#f0803a"/>
+  <ellipse cx="64" cy="29" rx="21.600" ry="4.600" fill="none" stroke="#ffc48a" stroke-width="1" opacity=".8"/>
+  <path d="M41 17C43 40 52 49 51 61C50 72 43 78 44 89C45 99 53 103 64 103C75 103 83 99 84 89C85 78 78 72 77 61C76 49 85 40 87 17Z" fill="url(#glass)" opacity=".75"/>
+  <path d="M47 24C50 42 56 50 55 61C54 72 49 79 50 90" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+  <path d="M81 24C79 38 73 48 73.500 58" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".55"/>
+  <ellipse cx="64" cy="17" rx="23" ry="5" fill="#fff" opacity=".2"/>
+  <ellipse cx="64" cy="17" rx="23" ry="5" fill="none" stroke="#e9b949" stroke-width="2.200"/>
+  <g transform="translate(93 92) rotate(8)"><path d="M0 4 8 0 16 4 8 8Z" fill="#fff"/><path d="M0 4V12L8 16V8Z" fill="url(#cube)"/><path d="M16 4V12L8 16V8Z" fill="#c9c3b8"/></g>
+  <path d="M55 11C51 6 58 4 54-2M68 11C64 5 72 3 68-3" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" opacity=".5"/>
+</svg>
