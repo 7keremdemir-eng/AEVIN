@@ -25,6 +25,7 @@ import { type FinishedMatch, Room, RoomError, type RoomHost, type RoomState } fr
 const MAX_MESSAGE = 4096;
 const MAX_ROOMS = 500;
 const LOBBY_CHAT_KEEP = 60;
+const RECENT_KEEP = 12;
 /** İstemci 20 sn'de bir ping atar; bu süre ses çıkmazsa bağlantı ölmüştür. */
 const DEAD_AFTER = 55_000;
 const LOBBY_FLUSH = 350;
@@ -98,6 +99,7 @@ export class Hub implements RoomHost {
 
   private lobbyChat: ChatMessage[] = [];
   private lobbyChatId = 0;
+  private recent: MatchRow[];
   private dirtyRooms = new Set<Room>();
   private goneRooms = new Set<string>();
   private listed = new Set<string>();
@@ -125,6 +127,7 @@ export class Hub implements RoomHost {
       this.lobbyChat = JSON.parse(chat) as ChatMessage[];
       this.lobbyChatId = this.lobbyChat.at(-1)?.id ?? 0;
     }
+    this.recent = JSON.parse(store.getValue('recent') ?? '[]') as MatchRow[];
     this.nextSweep = env.now() + SWEEP_EVERY;
     this.signups = new Bucket(40, 0.5, env.now());
   }
@@ -169,8 +172,10 @@ export class Hub implements RoomHost {
     ];
     const records = seats.map((s) => (s.user.bot ? null : this.store.getUser(s.user.id)));
     const winner = match.winner!;
-    const ranked = room.state.options.ranked && records.every((r) => r !== null);
+    const human = records.every((r) => r !== null);
+    const ranked = room.state.options.ranked && human;
     let change: [number, number] | null = null;
+    let saved: MatchRecord;
 
     this.store.transaction(() => {
       if (ranked) {
@@ -180,7 +185,7 @@ export class Hub implements RoomHost {
         ) as [number, number];
         for (const side of [0, 1] as const) this.applyResult(pair[side], match, side, change[side]);
       }
-      this.store.addMatch({
+      saved = {
         id: match.id,
         code: room.code,
         startedAt: match.startedAt,
@@ -200,8 +205,16 @@ export class Hub implements RoomHost {
         ratingChange: change,
         gammons: match.gammons,
         replay: { options: room.state.options, games: match.games, fair: match.fair },
-      });
+      };
+      this.store.addMatch(saved);
     });
+
+    if (human && room.isPublic) {
+      const row = this.toRow(saved!, true);
+      this.recent = [row, ...this.recent].slice(0, RECENT_KEEP);
+      this.store.setValue('recent', JSON.stringify(this.recent));
+      this.toLobby({ t: 'lobby+', recent: row });
+    }
 
     if (ranked) {
       records.forEach((record, side) => {
@@ -765,7 +778,13 @@ export class Hub implements RoomHost {
       }
       const { room } = conn;
       const seated = room !== null && room.sideOf(conn.user.id) !== null;
-      const presence = !room ? 'lobby' : seated ? (room.playing ? 'playing' : 'waiting') : 'watching';
+      const presence = !room
+        ? 'lobby'
+        : !seated
+          ? 'watching'
+          : room.state.status === 'waiting'
+            ? 'waiting'
+            : 'playing';
       const known = users.get(conn.user.id);
       if (known && known.presence !== 'lobby') continue;
       users.set(conn.user.id, {
@@ -786,6 +805,7 @@ export class Hub implements RoomHost {
       online: users,
       guests,
       chat: this.lobbyChat,
+      recent: this.recent,
     });
   }
 

@@ -43,13 +43,15 @@
     display: none;
   }
 
-  &:hover,
-  &[aria-current] {
-    color: var(--text);
+  @media (hover: hover) {
+    &:hover {
+      color: var(--text);
+    }
   }
 
   &[aria-current] {
     background: rgb(244 236 221 / 0.07);
+    color: var(--text);
   }
 }
 
@@ -73,8 +75,10 @@
   border-radius: 12px;
   text-decoration: none;
 
-  &:hover {
-    background: rgb(244 236 221 / 0.07);
+  @media (hover: hover) {
+    &:hover {
+      background: rgb(244 236 221 / 0.07);
+    }
   }
 
   .person-name {
@@ -254,8 +258,10 @@
     color: #8fe5d8;
   }
 
-  &:hover {
-    background: #18403a;
+  @media (hover: hover) {
+    &:hover {
+      background: #18403a;
+    }
   }
 }
 
@@ -316,8 +322,10 @@
   text-decoration: none;
   transition: background-color 0.15s;
 
-  &:hover {
-    background: var(--raised);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--raised);
+    }
   }
 }
 
@@ -402,6 +410,67 @@
   }
 }
 
+.recent-list {
+  > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 104px auto;
+    align-items: center;
+    gap: 14px;
+    min-height: 54px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  strong {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 19px;
+    text-align: center;
+  }
+
+  small {
+    color: var(--muted);
+    text-align: right;
+  }
+}
+
+/* Skor ortada; iki oyuncu iki yanından ona bakar. */
+.recent-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--muted);
+  text-decoration: none;
+
+  &[data-won="true"] {
+    font-weight: 640;
+    color: var(--text);
+  }
+
+  &[data-side="0"] {
+    flex-direction: row-reverse;
+    grid-column: 1;
+    text-align: right;
+  }
+
+  &[data-side="1"] {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .person-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) {
+    &:hover .person-name {
+      text-decoration: underline;
+    }
+  }
+}
+
 /* ------------------------------------------------------------- lobi yan sütunu */
 
 .card {
@@ -427,8 +496,10 @@
       font-weight: 600;
       text-decoration: none;
 
-      &:hover {
-        text-decoration: underline;
+      @media (hover: hover) {
+        &:hover {
+          text-decoration: underline;
+        }
       }
     }
   }
@@ -463,8 +534,10 @@
     min-height: 42px;
     text-decoration: none;
 
-    &:hover .person-name {
-      text-decoration: underline;
+    @media (hover: hover) {
+      &:hover .person-name {
+        text-decoration: underline;
+      }
     }
   }
 
@@ -572,6 +645,24 @@
     .room-options {
       grid-row: 2;
       grid-column: 1 / -1;
+    }
+  }
+
+  .recent-list > li {
+    grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr);
+    gap: 4px 8px;
+    padding: 10px 0 6px;
+
+    small {
+      grid-row: 2;
+      grid-column: 1;
+      text-align: left;
+    }
+
+    .btn {
+      grid-row: 2;
+      grid-column: 3;
+      justify-self: end;
     }
   }
 

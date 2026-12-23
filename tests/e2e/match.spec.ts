@@ -32,7 +32,12 @@ test('iki arkadaş linkle buluşup maçı bitirir, puanlar tabloya işlenir', as
   const [winner, loser] = end.winner === 0 ? [ayse, baris] : [baris, ayse];
   await expect(winner.page.getByRole('heading', { name: 'Maç senin!' })).toBeVisible();
   await expect(loser.page.getByRole('heading', { name: 'Bu maç onun oldu' })).toBeVisible();
-  await expect(winner.page.locator('.rating-change')).toContainText('+');
+  // İki ekranda da kazanan artı, kaybeden aynı miktarda eksi yazar.
+  for (const { page } of [winner, loser]) {
+    const line = (name: string) => page.locator('.score-line > *').filter({ hasText: name });
+    await expect(line(winner.name).locator('.rating-change')).toHaveText('+10 puan');
+    await expect(line(loser.name).locator('.rating-change')).toHaveText('−10 puan');
+  }
 
   // Rövanş: biri ister, diğeri kabul eder, yeni maç başlar.
   await loser.button('Rövanş').click();

@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { other, type Side } from '../../shared/engine';
 import type { EndReason } from '../../shared/game';
-import type { DiceStats, MatchView, RoomView } from '../../shared/protocol';
+import type { DiceStats, MatchView, PublicUser, RoomView } from '../../shared/protocol';
+import { useApp } from '../state/app';
 import { useServerClock } from '../ui/hooks';
 import { Avatar, Button } from '../ui/kit';
-import { table, useSeat, useTable } from './table';
+import { type Final, table, useSeat, useTable } from './table';
 
 const signed = (n: number): string =>
   `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
@@ -15,13 +16,12 @@ const signed = (n: number): string =>
 export function Result() {
   const room = useTable((s) => s.room);
   const shown = useTable((s) => s.shown);
+  const final = useTable((s) => s.final);
   const [hidden, setHidden] = useState('');
-  if (!room || !shown || shown.game.phase !== 'over' || !shown.game.result) return null;
-  if (!room.seats[0] || !room.seats[1]) {
-    // Maç bitti ve biri kalktı: davet kartı bunun yerini alır.
-    if (room.status === 'waiting') return null;
-  }
-  const key = `${shown.id}:${shown.game.no}:${shown.winner}`;
+  if (!room || room.status === 'starting') return null;
+  const match = final?.match ?? shown;
+  if (!match?.game.result || (match.winner !== null && !final)) return null;
+  const key = `${match.id}:${match.game.no}:${match.winner}`;
   if (hidden === key)
     return (
       <Button className="btn result-peek" onClick={() => setHidden('')}>
@@ -29,20 +29,14 @@ export function Result() {
       </Button>
     );
   const minimize = () => setHidden(key);
-  return shown.winner === null ? (
-    <GameResultCard room={room} shown={shown} onHide={minimize} />
+  return final ? (
+    <MatchResultCard room={room} final={final} onHide={minimize} />
   ) : (
-    <MatchResultCard room={room} shown={shown} winner={shown.winner} onHide={minimize} />
+    <GameResultCard room={room} shown={match} onHide={minimize} />
   );
 }
 
-interface CardProps {
-  room: RoomView;
-  shown: MatchView;
-  onHide(): void;
-}
-
-function GameResultCard({ room, shown, onHide }: CardProps) {
+function GameResultCard({ room, shown, onHide }: { room: RoomView; shown: MatchView; onHide(): void }) {
   const seat = useSeat();
   const nextAt = useTable((s) => s.match?.nextGameAt ?? null);
   const paused = useTable((s) => s.match?.paused ?? false);
@@ -59,7 +53,7 @@ function GameResultCard({ room, shown, onHide }: CardProps) {
       </h2>
       {reason === 'drop' && <p className="muted">Katlama kabul edilmedi.</p>}
       {reason === 'resign' && <p className="muted">{room.seats[other(winner)]?.name} pes etti.</p>}
-      <ScoreLine room={room} shown={shown} />
+      <ScoreLine players={room.seats} shown={shown} />
       <div className="result-actions">
         {mine && (
           <Button variant="primary" size="lg" disabled={mine.ready} onClick={() => table.ready()}>
@@ -83,14 +77,26 @@ function GameResultCard({ room, shown, onHide }: CardProps) {
   );
 }
 
-function ScoreLine({ room, shown }: { room: RoomView; shown: MatchView }) {
+function ScoreLine({
+  players,
+  shown,
+}: {
+  players: readonly [PublicUser | null, PublicUser | null];
+  shown: MatchView;
+}) {
+  const change = shown.winner === null ? null : shown.ratingChange;
   return (
     <div className="score-line">
       {([0, 1] as const).map((side) => (
         <div key={side}>
-          <Avatar id={room.seats[side]?.avatar ?? 'ghost'} size={44} />
+          <Avatar id={players[side]?.avatar ?? 'ghost'} size={44} />
           <strong className="num">{shown.score[side]}</strong>
-          <span>{room.seats[side]?.name}</span>
+          <span>{players[side]?.name}</span>
+          {change && (
+            <span className="rating-change num" data-up={change[side] >= 0}>
+              {signed(change[side])} puan
+            </span>
+          )}
         </div>
       ))}
       {shown.target > 1 && <small>{shown.target} puana giden maç</small>}
@@ -105,56 +111,60 @@ const REASONS: Partial<Record<EndReason, (loser: string) => string>> = {
   left: (loser) => `${loser} masayı terk etti.`,
 };
 
-function MatchResultCard({ room, shown, winner, onHide }: CardProps & { winner: Side }) {
-  const seat = useSeat();
+function MatchResultCard({ room, final, onHide }: { room: RoomView; final: Final; onHide(): void }) {
+  const myId = useApp((s) => s.me?.id);
+  const { match, players } = final;
+  const winner = match.winner!;
   const loser = other(winner);
-  const names: [string, string] = [room.seats[0]?.name ?? 'Rakip', room.seats[1]?.name ?? 'Rakip'];
-  const mars = shown.games.filter((g) => g.result.winner === winner && g.result.kind !== 'single').length;
-  const reason = shown.endReason && REASONS[shown.endReason]?.(names[loser]);
-  const me = seat === null ? null : room.seats[seat];
-  const rival = seat === null ? null : room.seats[other(seat)];
-  const over = room.status === 'finished';
+  const names: [string, string] = [players[0].name, players[1].name];
+  const mars = match.games.filter((g) => g.result.winner === winner && g.result.kind !== 'single').length;
+  const reason = match.endReason && REASONS[match.endReason]?.(names[loser]);
+  // Kart kapanana kadar oyunculardan biri kalkmış, yerine başkası oturmuş olabilir.
+  const seated = (side: Side) => (room.seats[side]?.id === players[side].id ? room.seats[side] : null);
+  const side = players[0].id === myId ? 0 : players[1].id === myId ? 1 : null;
+  const me = side === null ? null : seated(side);
+  const rival = side === null ? null : seated(other(side));
+  const canRematch = me !== null && rival !== null && room.status === 'finished';
   return (
-    <section className="result" data-won={seat === null ? undefined : winner === seat} aria-live="polite">
+    <section className="result" data-won={side === null ? undefined : winner === side} aria-live="polite">
       <h2>
-        {seat === winner ? 'Maç senin!' : seat === null ? `${names[winner]} kazandı` : 'Bu maç onun oldu'}
+        {side === winner ? 'Maç senin!' : side === null ? `${names[winner]} kazandı` : 'Bu maç onun oldu'}
       </h2>
       {(reason || mars > 0) && (
         <p className="muted">
           {reason} {mars > 0 && `${names[winner]} ${mars === 1 ? 'bir' : mars} mars yaptı.`}
         </p>
       )}
-      <ScoreLine room={room} shown={shown} />
-      {shown.ratingChange && (
-        <dl className="rating-change">
-          {([0, 1] as const).map((side) => (
-            <div key={side}>
-              <dt>{names[side]}</dt>
-              <dd className="num" data-up={shown.ratingChange![side] >= 0}>
-                {signed(shown.ratingChange![side])} puan
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <StatsTable stats={shown.stats} names={names} />
+      <ScoreLine players={players} shown={match} />
+      <StatsTable stats={match.stats} names={names} headless />
+      {rival?.ready && !rival.bot && !me?.ready && <p className="your-turn">{rival.name} rövanş istiyor</p>}
+      {me && !rival && <p className="muted">{names[other(side!)]} masadan kalktı.</p>}
       <div className="result-actions">
-        {me && rival && over && (
+        {canRematch && (
           <Button variant="primary" size="lg" disabled={me.ready} onClick={() => table.ready()}>
             {me.ready ? 'Cevap bekleniyor' : rival.ready && !rival.bot ? 'Rövanşı kabul et' : 'Rövanş'}
           </Button>
         )}
-        {shown.games.length > 0 && (
-          <Link href={`/tekrar/${shown.id}`} className="btn">
+        {me && !rival && (
+          <Button variant="primary" size="lg" onClick={() => table.closeFinal()}>
+            Yeni rakip çağır
+          </Button>
+        )}
+        {match.games.length > 0 && (
+          <Link href={`/tekrar/${match.id}`} className="btn">
             Tekrarını izle
           </Link>
         )}
-        <Button variant="ghost" onClick={onHide}>
-          Tahtaya bak
-        </Button>
+        {side === null && room.status === 'waiting' ? (
+          <Button variant="ghost" onClick={() => table.closeFinal()}>
+            Kapat
+          </Button>
+        ) : (
+          <Button variant="ghost" onClick={onHide}>
+            Tahtaya bak
+          </Button>
+        )}
       </div>
-      {rival?.ready && !rival.bot && !me?.ready && <p className="your-turn">{rival.name} rövanş istiyor</p>}
-      {me && !rival && <p className="muted">Rakibin masadan kalktı.</p>}
     </section>
   );
 }
@@ -171,10 +181,19 @@ const STAT_ROWS: { label: string; value(s: DiceStats): string }[] = [
   { label: 'Gele', value: (s) => String(s.passes) },
 ];
 
-export function StatsTable({ stats, names }: { stats: [DiceStats, DiceStats]; names: [string, string] }) {
+export function StatsTable({
+  stats,
+  names,
+  headless = false,
+}: {
+  stats: [DiceStats, DiceStats];
+  names: [string, string];
+  /** İsimler tablonun hemen üstünde zaten yazıyorsa başlık yalnızca ekran okuyucuya kalır. */
+  headless?: boolean;
+}) {
   return (
     <table className="stats">
-      <thead>
+      <thead className={headless ? 'visually-hidden' : undefined}>
         <tr>
           <th scope="col">
             <span className="disc" data-side={0} /> {names[0]}

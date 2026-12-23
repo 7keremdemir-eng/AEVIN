@@ -8,7 +8,7 @@ import { sound } from '../sound/sound';
 import { messageOf, toast, useApp } from '../state/app';
 import { type Settings, setSettings, useSettings } from '../state/settings';
 import { AvatarPicker } from './identity';
-import { Button, Dialog, Segmented, Switch, Tabs } from './kit';
+import { Button, Dialog, Range, Segmented, Switch, Tabs } from './kit';
 
 type Tab = 'board' | 'game' | 'sound' | 'account';
 
@@ -160,19 +160,18 @@ function SoundSettings() {
     <>
       <div className="switches">
         <Switch label="Sesler" checked={on} onChange={(next) => setSettings({ sound: next })} />
-        <label className="volume">
-          <span>Ses düzeyi</span>
-          <input
-            type="range"
-            min={0}
+        <div className="volume">
+          <label htmlFor="volume">Ses düzeyi</label>
+          <Range
+            id="volume"
             max={1}
             step={0.05}
             value={volume}
             disabled={!on}
-            onChange={(event) => setSettings({ volume: event.target.valueAsNumber })}
+            onChange={(next) => setSettings({ volume: next })}
             onPointerUp={() => sound.play('dice', 9)}
           />
-        </label>
+        </div>
         <Switch
           label="Zar adını söyle"
           hint="“Şeş beş”, “dubara”… Cihazında Türkçe ses varsa duyulur."

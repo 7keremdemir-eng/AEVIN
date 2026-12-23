@@ -17,17 +17,19 @@ export default function LeaderboardPage() {
   const query = useQuery(period, () => fetchLeaders(period), online);
   useTitle('Skor tablosu · Tavla');
   return (
-    <main className="page">
+    <main className="page leaderboard">
       <h1>Skor tablosu</h1>
-      <Tabs label="Dönem" value={period} options={PERIODS} onChange={(next) => setPeriod(next)} />
-      {query.state === 'loading' && <p className="empty">Yükleniyor…</p>}
-      {query.state === 'failed' && <p className="empty">{query.error}</p>}
-      {query.state === 'ready' && query.data.length === 0 && (
-        <p className="empty">Bu dönemde puanlı maç bitmedi. İlk maçı bitiren tepeye yazılır.</p>
-      )}
-      {query.state === 'ready' && query.data.length > 0 && (
-        <Board rows={query.data} period={period} me={me} />
-      )}
+      <div>
+        <Tabs label="Dönem" value={period} options={PERIODS} onChange={(next) => setPeriod(next)} />
+        {query.state === 'loading' && <p className="empty">Yükleniyor…</p>}
+        {query.state === 'failed' && <p className="empty">{query.error}</p>}
+        {query.state === 'ready' && query.data.length === 0 && (
+          <p className="empty">Bu dönemde puanlı maç bitmedi. İlk maçı bitiren tepeye yazılır.</p>
+        )}
+        {query.state === 'ready' && query.data.length > 0 && (
+          <Board rows={query.data} period={period} me={me} />
+        )}
+      </div>
       <Explainer />
     </main>
   );
@@ -42,7 +44,18 @@ function Board({ rows, period, me }: { rows: LeaderRow[]; period: Period; me: st
           <tr>
             <th scope="col">Sıra</th>
             <th scope="col">Oyuncu</th>
-            <th scope="col">{all ? 'Puan' : 'Kazandığı puan'}</th>
+            <th scope="col">
+              {all ? (
+                'Puan'
+              ) : (
+                <>
+                  <span className="wide">Kazandığı </span>puan
+                </>
+              )}
+            </th>
+            <th scope="col" className="narrow">
+              G – M
+            </th>
             <th scope="col">Galibiyet</th>
             <th scope="col">Mağlubiyet</th>
             <th scope="col">Mars</th>
@@ -65,6 +78,9 @@ function Board({ rows, period, me }: { rows: LeaderRow[]; period: Period; me: st
                 </Link>
               </th>
               <td className="num strong">{all ? row.rating : signed(row.change)}</td>
+              <td className="num narrow">
+                {row.wins} – {row.losses}
+              </td>
               <td className="num">{row.wins}</td>
               <td className="num">{row.losses}</td>
               <td className="num">{row.gammons}</td>

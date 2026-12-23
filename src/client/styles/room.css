@@ -354,8 +354,10 @@
     background-color 0.15s,
     transform 0.1s;
 
-  &:hover:not(:disabled) {
-    background-color: var(--tea-hot);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--tea-hot);
+    }
   }
 
   &:active:not(:disabled) {
@@ -465,7 +467,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: var(--r-l);
-  background: rgb(18 31 28 / 0.96);
+  background: var(--panel);
   box-shadow: var(--shadow);
   text-align: center;
   animation: dialog-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -677,7 +679,7 @@
       color: var(--brass);
     }
 
-    > span:last-child {
+    > span:nth-child(3) {
       max-width: 140px;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -693,22 +695,11 @@
 }
 
 .rating-change {
-  display: flex;
-  gap: 26px;
+  font-weight: 680;
+  color: var(--bad);
 
-  dt {
-    font-size: 13px;
-    color: var(--muted);
-  }
-
-  dd {
-    font-size: 18px;
-    font-weight: 680;
-    color: var(--bad);
-
-    &[data-up="true"] {
-      color: var(--good);
-    }
+  &[data-up="true"] {
+    color: var(--good);
   }
 }
 
@@ -790,6 +781,11 @@
   }
 }
 
+.panel > .log {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .panel-input {
   display: flex;
   gap: 2px;
@@ -831,8 +827,10 @@
     background: none;
     text-align: left;
 
-    &:hover {
-      background: var(--raised);
+    @media (hover: hover) {
+      &:hover {
+        background: var(--raised);
+      }
     }
   }
 
@@ -869,15 +867,25 @@
 
 /* ------------------------------------------------------------- emoji / laf / şaka */
 
+/* Tepsi açıkken panelin sekmelerinin de yerini alır: dar ekranda yer kazanılır. */
 .tray {
   display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: 6px 0 10px;
+  grid-row: 1 / -2;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
 
   > .tabs {
     margin: 0 -10px;
   }
+}
+
+.tray-body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 8px 0 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .tray-grid {
@@ -899,12 +907,14 @@
     line-height: 1.2;
     color: var(--muted);
 
-    &:hover {
-      background: var(--raised);
-      color: var(--text);
+    @media (hover: hover) {
+      &:hover {
+        background: var(--raised);
+        color: var(--text);
 
-      img {
-        scale: 1.14;
+        img {
+          scale: 1.14;
+        }
       }
     }
 
@@ -964,8 +974,10 @@
     text-align: left;
     line-height: 1.3;
 
-    &:hover {
-      background: #28403a;
+    @media (hover: hover) {
+      &:hover {
+        background: #28403a;
+      }
     }
   }
 }
@@ -1000,9 +1012,11 @@
   font-weight: 600;
   white-space: nowrap;
 
-  &:hover {
-    background: var(--raised);
-    color: var(--text);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--raised);
+      color: var(--text);
+    }
   }
 
   &[aria-pressed="true"] {
@@ -1069,9 +1083,8 @@
 }
 
 .replay-dock {
-  > input {
+  > .range {
     flex: 1 1 100%;
-    accent-color: var(--brass);
   }
 
   .icon-btn {
@@ -1261,16 +1274,19 @@
     margin-top: 5px;
   }
 
+  /* Balon pulların değil, konuşanın kendi kartının üstünü örter. */
   .bubble {
-    top: calc(100% + 4px);
-    right: auto;
-    left: 14px;
-    border-radius: 4px 16px 16px;
+    top: 4px;
+    right: 10px;
+    left: 60px;
+    width: fit-content;
+    max-width: none;
+    border-radius: 4px 14px 14px;
 
     [data-place="me"] > & {
       top: auto;
-      bottom: calc(100% + 4px);
-      border-radius: 16px 16px 16px 4px;
+      bottom: 4px;
+      border-radius: 14px 14px 14px 4px;
     }
   }
 
@@ -1361,7 +1377,7 @@
   }
 
   .room-top {
-    flex-wrap: wrap;
+    align-self: start;
     justify-content: flex-end;
     padding: 6px 4px;
 
@@ -1404,11 +1420,22 @@
     display: none;
   }
 
+  /* Sol sütunda iki kart arasındaki boşlukta durur; pulları örtmez. */
   .bubble {
-    top: 8px;
-    right: auto;
-    left: calc(100% + 4px);
-    border-radius: 16px 16px 16px 4px;
+    top: calc(100% + 2px);
+    right: 6px;
+    left: 12px;
+    width: fit-content;
+    max-width: none;
+    padding: 7px 11px;
+    border-radius: 4px 14px 14px;
+    font-size: 14px;
+
+    [data-place="me"] > & {
+      top: auto;
+      bottom: calc(100% + 2px);
+      border-radius: 14px 14px 14px 4px;
+    }
   }
 
   .dock {

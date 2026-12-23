@@ -18,10 +18,12 @@ import { useSeat, useTable } from './table';
 export function Lounge() {
   const room = useTable((s) => s.room);
   const seat = useSeat();
+  const final = useTable((s) => s.final);
   const [watching, setWatching] = useState(false);
   if (!room) return null;
   if (room.status === 'starting') return <Versus room={room} />;
-  if (room.status !== 'waiting') return null;
+  // Biten maçın sonucuna bakılırken araya girme.
+  if (room.status !== 'waiting' || final) return null;
   if (seat !== null) return <InviteCard room={room} />;
   if (watching || !room.seats.includes(null))
     return <WaitingNote room={room} onJoin={() => setWatching(false)} />;

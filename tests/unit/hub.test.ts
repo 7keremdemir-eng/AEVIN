@@ -107,6 +107,35 @@ describe('oda ve davet', () => {
     expect(watcher.last('lobby+')!.gone).toEqual([open]);
   });
 
+  it('biten maç lobideki akışa düşer; gizli odanınki düşmez', () => {
+    const world = new World();
+    const watcher = world.player('Bakan');
+    watcher.send({ t: 'lobby.watch', on: true });
+    const a = world.player('Kerem');
+    const b = world.player('Ali');
+    for (const visibility of ['private', 'public'] as const) {
+      const code = a.create({ visibility });
+      b.enter(code);
+      b.sit();
+      world.advance(3000);
+      b.send({ t: 'forfeit' });
+      world.advance(1000);
+      a.send({ t: 'room.exit' });
+      b.send({ t: 'room.exit' });
+    }
+    const rows = watcher.inbox.flatMap((m) => (m.t === 'lobby+' && m.recent ? [m.recent] : []));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      winner: 0,
+      reason: 'left',
+      players: [{ name: 'Kerem' }, { name: 'Ali' }],
+    });
+    world.restart();
+    const late = world.player('Geç Gelen');
+    late.send({ t: 'lobby.watch', on: true });
+    expect(late.last('lobby')!.recent.map((r) => r.id)).toEqual([rows[0]!.id]);
+  });
+
   it('hızlı eşleşme bekleyen odaya oturtur', () => {
     const world = new World();
     const a = world.player('Kerem');
@@ -357,6 +386,7 @@ describe('süre, kopma ve terk', () => {
     expect(b.match.score).toEqual([0, 2]);
     b.send({ t: 'forfeit' });
     expect(a.match).toMatchObject({ winner: 0, endReason: 'left' });
+    expect(a.last('chat')!.msg.text).toMatch(/^Ali masayı bıraktı, maç Kerem adına yazıldı$/);
   });
 });
 

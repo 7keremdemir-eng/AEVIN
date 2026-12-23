@@ -170,7 +170,15 @@ export type ServerMessage =
   | { t: 'r'; id: number; ok: false; e: string; c?: ErrorCode }
   | { t: 'pong'; at: number; now: number }
   | { t: 'me'; me: Me | null; activeRoom: string | null }
-  | { t: 'lobby'; rooms: RoomSummary[]; online: OnlineUser[]; guests: number; chat: ChatMessage[] }
+  | {
+      t: 'lobby';
+      rooms: RoomSummary[];
+      online: OnlineUser[];
+      guests: number;
+      chat: ChatMessage[];
+      /** Herkese açık masalarda son biten maçlar, yeniden eskiye. */
+      recent: MatchRow[];
+    }
   | {
       t: 'lobby+';
       rooms?: RoomSummary[];
@@ -178,6 +186,7 @@ export type ServerMessage =
       online?: OnlineUser[];
       guests?: number;
       chat?: ChatMessage;
+      recent?: MatchRow;
     }
   | {
       t: 'room';

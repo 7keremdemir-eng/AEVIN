@@ -59,13 +59,13 @@ const SOURCES = {
   // şakalar
   tomato: 'tomato',
   egg: 'egg',
-  friedegg: 'cooking',
   slipper: 'thong-sandal',
   rose: 'rose',
   ice: 'ice',
   turtle: 'turtle',
   chicken: 'chicken',
   kiss: 'kiss-mark',
+  heart: 'red-heart',
   // arayüz
   trophy: 'trophy',
 };

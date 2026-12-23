@@ -178,7 +178,8 @@ export class Player {
       now.turn === side &&
       now.phase !== 'over' &&
       now.winner === null;
-    if (probe.phase === 'roll') {
+    // Rakibin ekranı hamleyi canlandırırken geride kalabilir; sıra çoktan geçmişse yapacak iş yok.
+    if (mine(probe) && probe.phase === 'roll') {
       await this.button('Zar at').click();
       probe = await this.until((now) => !mine(now) || (now.phase === 'move' && !now.rolling));
     }

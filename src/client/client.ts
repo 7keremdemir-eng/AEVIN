@@ -67,8 +67,8 @@ function receive(message: ServerMessage): void {
       table.identityChanged();
       return;
     case 'lobby': {
-      const { rooms, online, guests, chat } = message;
-      useApp.setState({ lobby: { rooms, online, guests, chat } });
+      const { rooms, online, guests, chat, recent } = message;
+      useApp.setState({ lobby: { rooms, online, guests, chat, recent } });
       return;
     }
     case 'lobby+':
@@ -116,6 +116,7 @@ function patchLobby(lobby: Lobby, patch: Extract<ServerMessage, { t: 'lobby+' }>
     online: patch.online ?? lobby.online,
     guests: patch.guests ?? lobby.guests,
     chat: patch.chat ? [...lobby.chat, patch.chat].slice(-60) : lobby.chat,
+    recent: patch.recent ? [patch.recent, ...lobby.recent].slice(0, 12) : lobby.recent,
   };
 }
 

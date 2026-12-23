@@ -51,41 +51,44 @@ function fly(
 
 // ------------------------------------------------------------- leke
 
-/** Ortadan dışa sıçramış, kenarı girintili leke yolu. */
-function blob(radius: number, spikes: number): string {
-  const points = Array.from({ length: spikes * 2 }, (_, i) => {
-    const angle = (i / (spikes * 2)) * Math.PI * 2;
-    const r = radius * (i % 2 ? between(0.5, 0.68) : between(0.85, 1.2));
-    return [Math.cos(angle) * r, Math.sin(angle) * r] as const;
-  });
-  const mid = (a: readonly [number, number], b: readonly [number, number]) => [
-    (a[0] + b[0]) / 2,
-    (a[1] + b[1]) / 2,
-  ];
-  const start = mid(points.at(-1)!, points[0]!);
-  return `M${start.join(' ')}${points
-    .map((p, i) => `Q${p.join(' ')} ${mid(p, points[(i + 1) % points.length]!).join(' ')}`)
-    .join('')}Z`;
-}
-
-function splatter(size: number, body: string, shine: string, extra = ''): HTMLElement {
+/**
+ * Çarpınca dağılmış leke: ortada bir yığın, dışa doğru ucu damla damla biten
+ * kollar, etrafa sıçrayanlar ve aşağı süzülenler. Hepsi aynı renkte olduğu
+ * için tek parça görünür.
+ */
+function splatter(size: number, body: string, shine: string, detail: string): HTMLElement {
   const box = document.createElement('div');
   box.className = 'fx-splat';
   box.style.width = box.style.height = `${size}px`;
-  const drips = Array.from({ length: 5 }, () => {
-    const x = between(-46, 46);
-    const length = between(30, 95);
-    const width = between(5, 11);
-    return `<rect class="fx-drip" x="${x - width / 2}" y="10" width="${width}" height="${length}" rx="${width / 2}" fill="${body}" style="animation-delay:${between(120, 420)}ms"/>`;
+  const arms = Array.from({ length: 15 }, (_, i) => {
+    const angle = ((i + between(-0.35, 0.35)) / 15) * Math.PI * 2;
+    const reach = i % 3 === 0 ? between(82, 112) : between(54, 80);
+    const width = between(9, 21);
+    const [x, y] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+    return `<path d="M0 0L${x} ${y}" stroke-width="${width}"/><circle cx="${x}" cy="${y}" r="${width * between(0.55, 0.85)}"/>`;
   }).join('');
-  const drops = Array.from({ length: 11 }, () => {
+  const drops = Array.from({ length: 13 }, () => {
     const angle = between(0, Math.PI * 2);
-    const r = between(72, 118);
-    return `<circle cx="${Math.cos(angle) * r}" cy="${Math.sin(angle) * r}" r="${between(2.5, 8)}" fill="${body}"/>`;
+    const r = between(92, 126);
+    return `<circle cx="${Math.cos(angle) * r}" cy="${Math.sin(angle) * r}" r="${between(1.5, 6)}"/>`;
   }).join('');
-  box.innerHTML = `<svg viewBox="-130 -130 260 260" width="100%" height="100%">${drips}${drops}<path d="${blob(66, 11)}" fill="${body}"/><path d="${blob(38, 8)}" fill="${shine}" opacity=".55"/>${extra}</svg>`;
+  const drips = Array.from({ length: 5 }, (_, i) => {
+    const x = (i - 2) * 21 + between(-7, 7);
+    const width = between(6, 11);
+    return `<rect class="fx-drip" x="${x - width / 2}" y="20" width="${width}" height="${between(55, 105)}" rx="${width / 2}" style="animation-delay:${between(120, 420)}ms"/>`;
+  }).join('');
+  box.innerHTML = `<svg viewBox="-130 -130 260 260" width="100%" height="100%"><g fill="${body}" stroke-linecap="round"><g stroke="${body}">${arms}</g>${drops}${drips}<circle r="52"/></g><path d="M-34 -14Q-26 -40 4 -40" fill="none" stroke="${shine}" stroke-width="7" stroke-linecap="round" opacity=".6"/>${detail}</svg>`;
   return box;
 }
+
+/** Domatesin çekirdekleri. */
+const seeds = () =>
+  Array.from({ length: 9 }, () => {
+    const angle = between(0, Math.PI * 2);
+    const r = between(8, 58);
+    const [x, y] = [Math.cos(angle) * r, Math.sin(angle) * r];
+    return `<ellipse cx="${x}" cy="${y}" rx="4.6" ry="2.7" transform="rotate(${between(0, 180)} ${x} ${y})" fill="#f7cf73"/>`;
+  }).join('');
 
 const YOLK =
   '<circle r="24" fill="#f6b21b"/><ellipse cx="-8" cy="-9" rx="7" ry="5" fill="#fff" opacity=".75"/>';
@@ -93,7 +96,7 @@ const YOLK =
 async function splat(layer: HTMLElement, at: Point, size: number, kind: 'tomato' | 'egg', hold: number) {
   const node =
     kind === 'tomato'
-      ? splatter(size, '#c62a1a', '#f0644a')
+      ? splatter(size, '#c62a1a', '#f78a72', seeds())
       : splatter(size, 'rgb(250 246 232 / 0.94)', '#ffffff', YOLK);
   node.style.left = `${at.x}px`;
   node.style.top = `${at.y}px`;
@@ -278,7 +281,7 @@ async function prank(
       return;
     case 'kiss':
       await Promise.all([
-        burst(layer, to, 'love', 7, mine ? 200 : 100),
+        burst(layer, to, 'heart', 9, mine ? 200 : 100),
         linger(node, to, size, mine ? 2.6 : 1.5, 700),
       ]);
       return;

@@ -6,7 +6,7 @@ import { rankOf } from '../../shared/rating';
 import { openSettings } from '../app';
 import { fetchProfile, watchLobby } from '../client';
 import { useApp } from '../state/app';
-import { ago, useQuery, useTitle } from '../ui/hooks';
+import { ago, useQuery, useTitle, useWidth } from '../ui/hooks';
 import { Avatar, Button, Person } from '../ui/kit';
 import { challenge, useGoToTable } from '../ui/play';
 
@@ -55,16 +55,18 @@ export default function ProfilePage({ id }: { id: string }) {
       {user.matches === 0 ? (
         <p className="empty">Henüz puanlı maçı yok. İlk maçtan sonra karnesi burada görünür.</p>
       ) : (
-        <>
-          <Summary profile={profile} />
-          {profile.history.length > 1 && <RatingChart history={profile.history} />}
-          <div className="profile-columns">
-            <DiceReport dice={profile.dice} />
-            <Rivals profile={profile} />
-          </div>
-        </>
+        <Summary profile={profile} />
       )}
-      {profile.matches.length > 0 && <Matches rows={profile.matches} id={id} />}
+      <div className="profile-main">
+        {profile.history.length > 1 && <RatingChart history={profile.history} />}
+        {profile.matches.length > 0 && <Matches rows={profile.matches} id={id} />}
+      </div>
+      {user.matches > 0 && (
+        <div className="profile-side">
+          <DiceReport dice={profile.dice} />
+          <Rivals profile={profile} />
+        </div>
+      )}
     </main>
   );
 }
@@ -130,7 +132,7 @@ function Summary({ profile }: { profile: Profile }) {
 
 // ------------------------------------------------------------- puan grafiği
 
-const CHART = { width: 760, height: 210, left: 46, right: 56, top: 14, bottom: 26 };
+const CHART = { height: 210, left: 46, right: 48, top: 14, bottom: 26 };
 
 /** Eksende yuvarlak sayılar: 1480, 1500, 1520… */
 function ticksOf(min: number, max: number): number[] {
@@ -143,7 +145,8 @@ function ticksOf(min: number, max: number): number[] {
 
 function RatingChart({ history }: { history: Profile['history'] }) {
   const [active, setActive] = useState<number | null>(null);
-  const { width, height, left, right, top, bottom } = CHART;
+  const [plot, width] = useWidth<HTMLDivElement>();
+  const { height, left, right, top, bottom } = CHART;
   const ratings = history.map((point) => point.rating);
   const ticks = ticksOf(Math.min(...ratings), Math.max(...ratings));
   const [low, high] = [ticks[0]!, ticks.at(-1)!];
@@ -159,56 +162,56 @@ function RatingChart({ history }: { history: Profile['history'] }) {
 
   const track = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    const at = ((event.clientX - box.left) / box.width) * width;
-    setActive(Math.max(0, Math.min(last, Math.round(((at - left) / (width - left - right)) * last))));
+    const at = (event.clientX - box.left - left) / (width - left - right);
+    setActive(Math.max(0, Math.min(last, Math.round(at * last))));
   };
 
   return (
     <section className="chart" aria-labelledby="chart-title">
       <h2 id="chart-title">Puan geçmişi</h2>
       <p className="muted">Son {history.length} puanlı maç</p>
-      <div className="chart-plot">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={`Puan ${history[0]!.rating} ile başlayıp ${history[last]!.rating} oldu.`}
-          onPointerMove={track}
-          onPointerDown={track}
-          onPointerLeave={() => setActive(null)}
-        >
-          {ticks.map((tick) => (
-            <g key={tick}>
-              <line x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} className="chart-grid" />
-              <text x={left - 10} y={y(tick) + 4} textAnchor="end" className="chart-text">
-                {tick}
-              </text>
-            </g>
-          ))}
-          <text x={left} y={height - 4} className="chart-text">
-            {day(history[0]!.at)}
-          </text>
-          <text x={width - right} y={height - 4} textAnchor="end" className="chart-text">
-            {day(history[last]!.at)}
-          </text>
-          <path d={`${line}L${x(last)} ${y(low)}L${x(0)} ${y(low)}Z`} className="chart-area" />
-          <path d={line} className="chart-line" />
-          {active !== null && (
-            <line x1={x(active)} x2={x(active)} y1={top} y2={y(low)} className="chart-cross" />
-          )}
-          <circle cx={x(shown)} cy={y(point.rating)} r={5} className="chart-dot" />
-          {active === null && (
-            <text x={x(last) + 11} y={y(point.rating) + 5} className="chart-end">
-              {point.rating}
-            </text>
-          )}
-        </svg>
-        {active !== null && (
-          <div
-            className="chart-tip"
-            style={{ left: `${(x(active) / width) * 100}%` }}
-            data-flip={active > last * 0.75}
+      <div ref={plot} className="chart-plot" style={{ height }}>
+        {width > 0 && (
+          <svg
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label={`Puan ${Math.round(ratings[0]!)} ile başlayıp ${Math.round(ratings[last]!)} oldu.`}
+            onPointerMove={track}
+            onPointerDown={track}
+            onPointerLeave={() => setActive(null)}
           >
-            <strong className="num">{point.rating}</strong>
+            {ticks.map((tick) => (
+              <g key={tick}>
+                <line x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} className="chart-grid" />
+                <text x={left - 10} y={y(tick) + 4} textAnchor="end" className="chart-text">
+                  {tick}
+                </text>
+              </g>
+            ))}
+            <text x={left} y={height - 4} className="chart-text">
+              {day(history[0]!.at)}
+            </text>
+            <text x={width - right} y={height - 4} textAnchor="end" className="chart-text">
+              {day(history[last]!.at)}
+            </text>
+            <path d={`${line}L${x(last)} ${y(low)}L${x(0)} ${y(low)}Z`} className="chart-area" />
+            <path d={line} className="chart-line" />
+            {active !== null && (
+              <line x1={x(active)} x2={x(active)} y1={top} y2={y(low)} className="chart-cross" />
+            )}
+            <circle cx={x(shown)} cy={y(point.rating)} r={5} className="chart-dot" />
+            {active === null && (
+              <text x={x(last) + 11} y={y(point.rating) + 5} className="chart-end">
+                {Math.round(point.rating)}
+              </text>
+            )}
+          </svg>
+        )}
+        {active !== null && (
+          <div className="chart-tip" style={{ left: x(active) }} data-flip={x(active) > width - 160}>
+            <strong className="num">{Math.round(point.rating)}</strong>
             {active > 0 && <span className="num"> {signed(point.rating - history[active - 1]!.rating)}</span>}
             <small>{day(point.at)}</small>
           </div>
@@ -227,7 +230,7 @@ function RatingChart({ history }: { history: Profile['history'] }) {
             {history.toReversed().map(({ at, rating }, i) => (
               <tr key={i}>
                 <td>{day(at)}</td>
-                <td className="num">{rating}</td>
+                <td className="num">{Math.round(rating)}</td>
               </tr>
             ))}
           </tbody>

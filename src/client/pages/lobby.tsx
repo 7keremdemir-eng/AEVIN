@@ -6,7 +6,7 @@ import type { OnlineUser, Period, Presence, PublicUser, RoomSummary } from '../.
 import { fetchLeaders, quickMatch, sayInLobby, watchLobby } from '../client';
 import { useApp } from '../state/app';
 import { ChatInput, ChatList } from '../ui/chat';
-import { useQuery, useTitle } from '../ui/hooks';
+import { ago, useQuery, useTitle } from '../ui/hooks';
 import { ensureMe } from '../ui/identity';
 import { Avatar, Button, Person, Rank, Tabs } from '../ui/kit';
 import { MiniBoard } from '../ui/mini-board';
@@ -36,6 +36,7 @@ export function LobbyPage() {
       <div className="lobby-main">
         <LiveGames onCreate={() => setDialog('create')} />
         <WaitingRooms />
+        <RecentMatches />
       </div>
       <aside className="lobby-side">
         <LeadersCard />
@@ -120,7 +121,10 @@ function LiveGames({ onCreate }: { onCreate(): void }) {
         <h2 id="live-title">Canlı oyunlar</h2>
         {live.length > 0 && (
           <span className="count">
-            <span className="live-dot" /> <span className="num">{live.length}</span> masa
+            <span className="live-dot" />
+            <span>
+              <span className="num">{live.length}</span> masa
+            </span>
           </span>
         )}
       </header>
@@ -217,6 +221,43 @@ function WaitingRooms() {
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+function RecentMatches() {
+  const recent = useApp((s) => s.lobby?.recent);
+  if (!recent || recent.length === 0) return null;
+  return (
+    <section aria-labelledby="recent-title">
+      <header className="section-head">
+        <h2 id="recent-title">Son maçlar</h2>
+      </header>
+      <ul className="recent-list">
+        {recent.slice(0, 8).map(({ id, players, score, winner, endedAt }) => (
+          <li key={id}>
+            {([0, 1] as const).map((side) => (
+              <Link
+                key={side}
+                href={`/oyuncu/${players[side].id}`}
+                className="recent-player"
+                data-side={side}
+                data-won={winner === side}
+              >
+                <Avatar id={players[side].avatar} size={28} />
+                <span className="person-name">{players[side].name}</span>
+              </Link>
+            ))}
+            <strong className="num">
+              {score[0]} – {score[1]}
+            </strong>
+            <small>{ago(endedAt)}</small>
+            <Link href={`/tekrar/${id}`} className="btn" data-size="sm">
+              Tekrar
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );

@@ -163,8 +163,10 @@ svg {
     border-color 0.15s,
     transform 0.1s;
 
-  &:hover:not(:disabled) {
-    --bg: #243934;
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      --bg: #243934;
+    }
   }
 
   &:active:not(:disabled) {
@@ -180,9 +182,11 @@ svg {
     --edge: var(--tea);
     --fg: #fff6ec;
 
-    &:hover:not(:disabled) {
-      --bg: var(--tea-hot);
-      --edge: var(--tea-hot);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        --bg: var(--tea-hot);
+        --edge: var(--tea-hot);
+      }
     }
   }
 
@@ -191,9 +195,11 @@ svg {
     --edge: transparent;
     --fg: var(--muted);
 
-    &:hover:not(:disabled) {
-      --bg: var(--raised);
-      --fg: var(--text);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        --bg: var(--raised);
+        --fg: var(--text);
+      }
     }
   }
 
@@ -202,8 +208,10 @@ svg {
     --edge: #6b3226;
     --fg: var(--bad);
 
-    &:hover:not(:disabled) {
-      --bg: #34190f;
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        --bg: #34190f;
+      }
     }
   }
 
@@ -240,7 +248,13 @@ svg {
     background-color 0.15s,
     color 0.15s;
 
-  &:hover:not(:disabled),
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: var(--raised);
+      color: var(--text);
+    }
+  }
+
   &[aria-expanded="true"] {
     background: var(--raised);
     color: var(--text);
@@ -327,8 +341,10 @@ svg {
     cursor: pointer;
     transition: background-color 0.15s;
 
-    &:hover {
-      background: var(--raised);
+    @media (hover: hover) {
+      &:hover {
+        background: var(--raised);
+      }
     }
 
     &:has(input:checked) {
@@ -418,6 +434,49 @@ svg {
   }
 }
 
+.range {
+  appearance: none;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+
+  &::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--tea) var(--fill), #33473f var(--fill));
+  }
+
+  &::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--tea) var(--fill), #33473f var(--fill));
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ivory);
+  }
+
+  &::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ivory);
+  }
+}
+
 /* ------------------------------------------------------------- pencere */
 
 .dialog {
@@ -485,7 +544,8 @@ svg {
 }
 
 @media (max-width: 560px) {
-  .dialog {
+  .dialog,
+  .dialog[data-wide="true"] {
     width: 100vw;
     max-width: none;
     max-height: calc(100dvh - 32px);
@@ -523,8 +583,10 @@ svg {
     font-weight: 600;
     white-space: nowrap;
 
-    &:hover {
-      color: var(--text);
+    @media (hover: hover) {
+      &:hover {
+        color: var(--text);
+      }
     }
 
     &[aria-selected="true"] {

@@ -20,6 +20,7 @@ import type {
   ClientRequest,
   GameEvent,
   MatchView,
+  PublicUser,
   RoomView,
   ServerMessage,
 } from '../../shared/protocol';
@@ -44,6 +45,12 @@ export interface Banner {
 
 export type Effect = Extract<ServerMessage, { t: 'fx' }>;
 
+/** Biten maçın sonuç kartı: rakip masadan hemen kalksa da ekranda kalır. */
+export interface Final {
+  match: MatchView;
+  players: [PublicUser, PublicUser];
+}
+
 export interface TableState {
   code: string | null;
   room: RoomView | null;
@@ -64,6 +71,7 @@ export interface TableState {
   hint: Move[] | null;
   /** İzleyici tahtaya karşı taraftan bakıyor. */
   turned: boolean;
+  final: Final | null;
 }
 
 const EMPTY: TableState = {
@@ -81,9 +89,12 @@ const EMPTY: TableState = {
   bubbles: { 0: null, 1: null },
   hint: null,
   turned: false,
+  final: null,
 };
 
 export const useTable = create<TableState>(() => EMPTY);
+
+const playersOf = ({ seats: [a, b] }: RoomView): Final['players'] | null => (a && b ? [a, b] : null);
 
 /** Oturduğum taraf; izleyiciysem null. */
 export function seatOf(room: RoomView | null, userId: string | undefined): Side | null {
@@ -163,6 +174,8 @@ class Table {
   private nextCid = 1;
   private turnKey = '';
   private nextId = 1;
+  /** Masadaki son iki oyuncu: sonuç kartı, biri kalktıktan sonra da adlarını bilsin. */
+  private players: Final['players'] | null = null;
   private readonly effects = new Set<(effect: Effect) => void>();
 
   connect(link: Link): void {
@@ -223,6 +236,9 @@ class Table {
   snapshot(message: Extract<ServerMessage, { t: 'room' }>): void {
     const { room, match, log, chat, seq } = message;
     const same = this.state.code === room.code;
+    const over = match !== null && match.winner !== null;
+    this.players = playersOf(room);
+    const kept = same && over && this.state.final?.match.id === match.id ? this.state.final : null;
     this.epoch++;
     this.queue = [];
     this.pumping = false;
@@ -240,6 +256,7 @@ class Table {
       rolling: false,
       sent: null,
       hint: null,
+      final: over && room.status === 'finished' && this.players ? { match, players: this.players } : kept,
     });
     this.pushAuto();
     this.syncBoard();
@@ -249,6 +266,7 @@ class Table {
   meta(room: RoomView): void {
     const before = this.state.room;
     this.set({ room });
+    this.players = playersOf(room) ?? this.players;
     if (before && before.seats.filter(Boolean).length < room.seats.filter(Boolean).length) sound.play('join');
     this.pushAuto();
     this.refreshHints();
@@ -309,6 +327,7 @@ class Table {
     this.pending = [];
     this.seq = 0;
     this.turnKey = '';
+    this.players = null;
     this.set(EMPTY);
     this.syncBoard();
   }
@@ -359,7 +378,7 @@ class Table {
     switch (ev.k) {
       case 'start':
         this.pending = [];
-        this.set({ shown: m, selected: null, hint: null, sent: null });
+        this.set({ shown: m, selected: null, hint: null, sent: null, final: null });
         this.syncBoard();
         if (m.target > 1) this.banner(`${ev.no}. oyun`, 'info');
         return;
@@ -461,6 +480,7 @@ class Table {
         await this.pause(350);
         if (!alive()) return;
         this.show(m);
+        if (m.winner !== null && this.players) this.set({ final: { match: m, players: this.players } });
         if (seat !== null) sound.play(ev.result.winner === seat ? 'win' : 'lose');
         else sound.play('chime');
         return;
@@ -771,6 +791,11 @@ class Table {
 
   turnAround(): void {
     this.set({ turned: !this.state.turned });
+  }
+
+  /** Sonuç kartını kapatır; masada tek kalan oyuncu yeni rakip beklemeye geçer. */
+  closeFinal(): void {
+    this.set({ final: null });
   }
 
   markRead(): void {

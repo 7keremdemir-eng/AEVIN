@@ -10,7 +10,7 @@ import { LogLine } from '../game/panel';
 import { bottomOf, Replayer } from '../game/replayer';
 import { useApp } from '../state/app';
 import { ago, useQuery, useTitle } from '../ui/hooks';
-import { Avatar, Button, IconButton, Tabs } from '../ui/kit';
+import { Avatar, Button, IconButton, Range, Tabs } from '../ui/kit';
 import { shareLink } from '../ui/share';
 
 export default function ReplayPage({ id }: { id: string }) {
@@ -109,13 +109,11 @@ function ReplayTable({ replay }: { replay: Replay }) {
       <div ref={stage} className="stage" />
       {seat(bottom, 'me')}
       <div className="dock replay-dock">
-        <input
-          type="range"
-          min={0}
+        <Range
           max={current?.log.length ?? 0}
           value={turn}
           aria-label="Oyundaki el"
-          onChange={(event) => player.seek(game, event.target.valueAsNumber)}
+          onChange={(next) => player.seek(game, next)}
         />
         <IconButton label="Önceki el" onClick={() => player.previous()} disabled={game === 0 && turn === 0}>
           <StepBack size={22} />

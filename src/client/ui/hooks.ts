@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { serverNow } from '../client';
 
 /** Sunucu saatini belirli aralıkla tazeleyerek verir (geri sayımlar için). */
@@ -23,6 +23,18 @@ export function useMediaQuery(query: string): boolean {
     return () => media.removeEventListener('change', update);
   }, [query]);
   return matches;
+}
+
+/** Öğenin ekrandaki genişliği; ölçülene kadar 0. */
+export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry!.contentRect.width)));
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
 }
 
 export function useTitle(title: string): void {

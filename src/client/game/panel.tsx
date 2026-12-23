@@ -33,37 +33,38 @@ export function RoomPanel({ open }: { open: boolean }) {
 
   return (
     <section className="panel" aria-label="Sohbet ve maç bilgisi">
-      <Tabs<Tab>
-        label="Panel"
-        value={tab}
-        options={[
-          { value: 'chat', label: 'Sohbet' },
-          { value: 'moves', label: 'Hamleler' },
-          {
-            value: 'people',
-            label: (
-              <>
-                İzleyiciler <span className="num">{people}</span>
-              </>
-            ),
-          },
-        ]}
-        onChange={(next) => {
-          setTab(next);
-          setTray(false);
-        }}
-      />
-      <div className="panel-body">
-        {tray ? (
-          <SocialTray onPhrase={() => setTray(false)} />
-        ) : tab === 'chat' ? (
-          <ChatList messages={chat} me={me} empty="Laf atmak serbest. İlk lafı sen at." />
-        ) : tab === 'moves' ? (
-          <MoveList />
-        ) : (
-          <People />
-        )}
-      </div>
+      {tray ? (
+        <SocialTray onPhrase={() => setTray(false)} />
+      ) : (
+        <>
+          <Tabs<Tab>
+            label="Panel"
+            value={tab}
+            options={[
+              { value: 'chat', label: 'Sohbet' },
+              { value: 'moves', label: 'Hamleler' },
+              {
+                value: 'people',
+                label: (
+                  <>
+                    İzleyiciler <span className="num">{people}</span>
+                  </>
+                ),
+              },
+            ]}
+            onChange={setTab}
+          />
+          <div className="panel-body">
+            {tab === 'chat' ? (
+              <ChatList messages={chat} me={me} empty="Laf atmak serbest. İlk lafı sen at." />
+            ) : tab === 'moves' ? (
+              <MoveList />
+            ) : (
+              <People />
+            )}
+          </div>
+        </>
+      )}
       <div className="panel-input">
         <IconButton
           label={tray ? 'Tepsiyi kapat' : 'Emoji, laf ve şaka'}
@@ -107,41 +108,43 @@ function SocialTray({ onPhrase }: { onPhrase(): void }) {
         ]}
         onChange={setTab}
       />
-      {tab === 'react' && (
-        <div className="tray-grid" data-kind="react">
-          {REACTIONS.map(({ id, label }) => (
-            <button key={id} type="button" title={label} onClick={() => guarded(() => table.react(id))}>
-              <img src={`/emoji/${id}.webp`} alt={label} width={36} height={36} loading="lazy" />
-            </button>
-          ))}
-        </div>
-      )}
-      {tab === 'phrase' && (
-        <div className="phrases">
-          {PHRASES.map(({ group, items }) => (
-            <section key={group}>
-              <h3>{group}</h3>
-              <div>
-                {items.map((text) => (
-                  <button
-                    key={text}
-                    type="button"
-                    onClick={() =>
-                      guarded(() => {
-                        table.say(text);
-                        onPhrase();
-                      })
-                    }
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
-      {tab === 'prank' && <PrankPicker onSend={(id, target) => guarded(() => table.prank(id, target))} />}
+      <div className="tray-body">
+        {tab === 'react' && (
+          <div className="tray-grid" data-kind="react">
+            {REACTIONS.map(({ id, label }) => (
+              <button key={id} type="button" title={label} onClick={() => guarded(() => table.react(id))}>
+                <img src={`/emoji/${id}.webp`} alt={label} width={36} height={36} loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === 'phrase' && (
+          <div className="phrases">
+            {PHRASES.map(({ group, items }) => (
+              <section key={group}>
+                <h3>{group}</h3>
+                <div>
+                  {items.map((text) => (
+                    <button
+                      key={text}
+                      type="button"
+                      onClick={() =>
+                        guarded(() => {
+                          table.say(text);
+                          onPhrase();
+                        })
+                      }
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+        {tab === 'prank' && <PrankPicker onSend={(id, target) => guarded(() => table.prank(id, target))} />}
+      </div>
     </div>
   );
 }

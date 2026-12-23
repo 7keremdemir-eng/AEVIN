@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatMessage, Invite, Me, OnlineUser, RoomSummary } from '../../shared/protocol';
+import type { ChatMessage, Invite, MatchRow, Me, OnlineUser, RoomSummary } from '../../shared/protocol';
 import type { Status } from '../net/connection';
 
 export interface Lobby {
@@ -7,6 +7,7 @@ export interface Lobby {
   online: OnlineUser[];
   guests: number;
   chat: ChatMessage[];
+  recent: MatchRow[];
 }
 
 export interface Toast {

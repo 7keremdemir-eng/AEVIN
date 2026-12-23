@@ -850,8 +850,13 @@ export class Room {
     match.ratingChange = this.host.finished(this, match);
     this.h2h = null;
     this.emit({ k: 'over', result: match.game.result! });
+    const [taker, giver] = [winner, other(winner)].map((side) => state.seats[side]!.user.name);
     this.system(
-      `${state.seats[winner]!.user.name} maçı ${match.score[winner]}-${match.score[other(winner)]} kazandı`,
+      reason === 'left'
+        ? `${giver} masayı bıraktı, maç ${taker} adına yazıldı`
+        : reason === 'timeout'
+          ? `${giver} süreyi üç kez doldurdu, maç ${taker} adına yazıldı`
+          : `${taker} maçı ${match.score[winner]}-${match.score[other(winner)]} kazandı`,
     );
     this.emitMeta();
     this.botSays(winner, 'win', 0.9);

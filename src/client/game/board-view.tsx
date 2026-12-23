@@ -75,6 +75,8 @@ export function BoardView({
       };
     };
     const observer = new ResizeObserver(() => {
+      // Sayfadan çıkılırken öğeler, bu gözlemci kapanmadan bir an önce kaybolur.
+      if (!host.current || !stage.current) return;
       board.current?.resize();
       board.current?.configure(measure());
     });

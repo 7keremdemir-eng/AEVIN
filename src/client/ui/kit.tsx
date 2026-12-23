@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import {
   type ButtonHTMLAttributes,
   type CSSProperties,
+  type InputHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -151,6 +152,27 @@ export function Switch({
       />
       {hint && <small>{hint}</small>}
     </label>
+  );
+}
+
+type RangeProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'max' | 'onChange'> & {
+  value: number;
+  max: number;
+  onChange(value: number): void;
+};
+
+export function Range({ value, max, onChange, ...rest }: RangeProps) {
+  return (
+    <input
+      type="range"
+      className="range"
+      min={0}
+      max={max}
+      value={value}
+      style={{ '--fill': `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties}
+      onChange={(event) => onChange(event.target.valueAsNumber)}
+      {...rest}
+    />
   );
 }
 
