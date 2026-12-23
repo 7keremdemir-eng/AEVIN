@@ -97,7 +97,7 @@ const AUTO_SWITCHES: { key: keyof AutoPrefs; label: string; hint: string }[] = [
   {
     key: 'roll',
     label: 'Oto zar',
-    hint: 'Sıra sana gelince zar kendiliğinden atılır. Katlama hakkın varsa sana sorulur.',
+    hint: 'Sıra sana gelince zar kendiliğinden atılır. Öndeyken katlayabilecek kadar beklenir.',
   },
   {
     key: 'bearOff',

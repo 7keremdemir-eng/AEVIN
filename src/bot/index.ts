@@ -123,22 +123,3 @@ export function choosePlay(
     side,
   ).moves;
 }
-
-/** Zar atmadan önce katlamalı mı? (Küp açık odalarda bot için.) */
-export function shouldDouble(board: Board, side: Side): boolean {
-  const o = evaluate(board, side);
-  const e = equity(o);
-  return o.win > 0.68 && o.win < 0.86 && e < 0.95;
-}
-
-/** Katlama teklifini kabul etmeli mi? `side` = teklifi alan taraf; zarı rakip atacak. */
-export function shouldTake(board: Board, side: Side): boolean {
-  return -equity(evaluate(board, other(side))) > -0.52;
-}
-
-/** Tarafın o anki kazanma olasılığı (izleyicilere gösterilen tahmin için). */
-export function winChance(board: Board, sideOnRoll: Side): number {
-  if (at(board, sideOnRoll, OFF) === CHECKERS) return 1;
-  if (at(board, other(sideOnRoll), OFF) === CHECKERS) return 0;
-  return evaluate(board, sideOnRoll).win;
-}

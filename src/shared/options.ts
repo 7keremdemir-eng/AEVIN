@@ -5,7 +5,7 @@ export type RulesetId = 'turkish' | 'international' | 'custom';
 export interface RoomRules extends MoveRules {
   /** Katmerli mars (rakibin pulu evimizde ya da barda kalırsa) 3 puan sayılır. */
   tripleGame: boolean;
-  /** Katlama küpü (Crawford kuralıyla birlikte). */
+  /** Katlama küpü (Crawford kuralıyla birlikte). Kural takımından ayrı açılıp kapanır. */
   cube: boolean;
   /** Açılış zarları oynanır (uluslararası). Kapalıysa başlayan oyuncu zarı baştan atar. */
   playOpeningDice: boolean;
@@ -31,7 +31,7 @@ export const RULESETS: Record<Exclude<RulesetId, 'custom'>, RoomRules> = {
   turkish: {
     noHitAndRun: true,
     tripleGame: false,
-    cube: false,
+    cube: true,
     playOpeningDice: false,
     winnerStarts: true,
   },
@@ -53,7 +53,7 @@ export const DEFAULT_OPTIONS: RoomOptions = {
   rules: RULESETS.turkish,
 };
 
-const RULE_KEYS = Object.keys(RULESETS.turkish) as (keyof RoomRules)[];
+const RULE_KEYS = (Object.keys(RULESETS.turkish) as (keyof RoomRules)[]).filter((key) => key !== 'cube');
 
 export function rulesetOf(rules: RoomRules): RulesetId {
   for (const id of ['turkish', 'international'] as const)
@@ -67,11 +67,16 @@ export const RULESET_NAMES: Record<RulesetId, string> = {
   custom: 'Özel kurallar',
 };
 
-/** "5 puanlık maç · Türk usulü · 60 sn" */
+/** Tek oyunluk maçta küpün katlayacağı bir şey yoktur. */
+export const hasCube = ({ rules, target }: Pick<RoomOptions, 'rules' | 'target'>): boolean =>
+  rules.cube && target > 1;
+
+/** "5 puanlık maç · Türk usulü · Küplü · 60 sn" */
 export function describeOptions(options: RoomOptions): string {
   const parts = [
     options.target === 1 ? 'Tek oyun' : `${options.target} puanlık maç`,
     RULESET_NAMES[rulesetOf(options.rules)],
+    ...(hasCube(options) ? ['Küplü'] : []),
     options.turnSeconds > 0 ? `${options.turnSeconds} sn` : 'Süresiz',
   ];
   return parts.join(' · ');

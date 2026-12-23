@@ -832,6 +832,10 @@
   color: var(--brass);
   font-weight: 600;
 
+  .switch + & {
+    margin-top: 0;
+  }
+
   svg {
     transition: rotate 0.15s;
   }

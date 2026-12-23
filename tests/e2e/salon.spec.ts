@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PUBLIC_RELAYS, Relay, salonName } from '../../src/client/salon/relay';
+import { PROTOCOL_VERSION } from '../../src/shared/protocol';
 import { Player, playUntil, uniqueName } from './player';
 
 /**
@@ -164,7 +165,7 @@ test('masaları eski sürümde kalmış bir sekme yürütüyorsa yeni açılan �
 
   const a = await Player.open(browser, 'Kerem', { relays: relay });
   await a.enterLobby();
-  expect(hosts[0]).toMatchObject({ v: 2, epoch: 8 });
+  expect(hosts[0]).toMatchObject({ v: PROTOCOL_VERSION, epoch: 8 });
   await expect(a.page.getByText('Yeni sürüm hazır')).toBeHidden();
   await a.createRoom('1');
 });

@@ -7,19 +7,25 @@ import { messageOf, toast, useApp } from '../state/app';
 import { ensureMe } from './identity';
 
 const OPTIONS_KEY = 'tavla.oda';
+/** 2: küp herkese açık gelmeye başladı. Önceki kayıtlarda kapalı görünmesi bir seçim değildi. */
+const SAVED_AS = 2;
 
 /** En son kurulan odanın ayarları: her seferinde yeniden seçilmesin. */
 export function savedOptions(): RoomOptions {
   try {
-    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null') as Partial<RoomOptions> | null;
-    return { ...DEFAULT_OPTIONS, ...saved, rules: { ...DEFAULT_OPTIONS.rules, ...saved?.rules } };
+    const { v, ...saved } = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}') as Partial<RoomOptions> & {
+      v?: number;
+    };
+    const rules = { ...DEFAULT_OPTIONS.rules, ...saved.rules };
+    if (v !== SAVED_AS) rules.cube = DEFAULT_OPTIONS.rules.cube;
+    return { ...DEFAULT_OPTIONS, ...saved, rules };
   } catch {
     return DEFAULT_OPTIONS;
   }
 }
 
 export const saveOptions = (options: RoomOptions): void =>
-  localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
+  localStorage.setItem(OPTIONS_KEY, JSON.stringify({ v: SAVED_AS, ...options }));
 
 /** Bir masa açan ya da bulan eylemi çalıştırıp o masaya götürür. */
 export function useGoToTable(): (find: () => Promise<string>) => Promise<boolean> {

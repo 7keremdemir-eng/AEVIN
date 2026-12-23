@@ -2,6 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import type { BotLevel } from '../../bot';
 import {
+  hasCube,
   type RoomOptions,
   type RoomRules,
   RULESETS,
@@ -15,14 +16,13 @@ import { savedOptions, saveOptions, useGoToTable } from './play';
 
 const RULE_TEXT: Record<'turkish' | 'international' | 'custom', string> = {
   turkish: 'Mars 2 puan. Kendi evinde kırıp kaçmak yok. Sonraki oyuna kazanan başlar.',
-  international: 'Katlama küpü ve Crawford var. Katmerli mars 3 puan. Açılış zarı oynanır.',
+  international: 'Kırıp kaçmak serbest. Katmerli mars 3 puan. Açılış zarı oynanır.',
   custom: 'Kuralları aşağıdan tek tek seçtin.',
 };
 
 const RULE_SWITCHES: { key: keyof RoomRules; label: string; hint: string }[] = [
   { key: 'noHitAndRun', label: 'Vur kaç yasak', hint: 'Kendi evinde pul kıran, aynı elde o pulla kaçamaz.' },
   { key: 'tripleGame', label: 'Katmerli mars', hint: 'Rakibin pulu evinde ya da kırıkta kaldıysa 3 puan.' },
-  { key: 'cube', label: 'Katlama küpü', hint: 'Oyunun değerini ikiye katlamayı teklif edebilirsin.' },
   {
     key: 'playOpeningDice',
     label: 'Açılış zarı oynanır',
@@ -56,8 +56,21 @@ function MatchFields({
           { value: 'international', label: 'Uluslararası' },
           ...(ruleset === 'custom' ? [{ value: 'custom' as const, label: 'Özel' }] : []),
         ]}
-        onChange={(id) => id !== 'custom' && onChange({ rules: RULESETS[id] })}
+        onChange={(id) =>
+          id !== 'custom' && onChange({ rules: { ...RULESETS[id], cube: options.rules.cube } })
+        }
         hint={RULE_TEXT[ruleset]}
+      />
+      <Switch
+        label="Katlama küpü"
+        hint={
+          options.target === 1
+            ? 'Tek oyunluk maçta küp kullanılmaz.'
+            : 'Sıran gelince oyunun puanını ikiye katlamayı teklif edersin. Rakibin ya kabul eder ya oyunu bırakır.'
+        }
+        checked={hasCube(options)}
+        disabled={options.target === 1}
+        onChange={(cube) => onChange({ rules: { ...options.rules, cube } })}
       />
       <button type="button" className="disclosure" aria-expanded={open} onClick={() => setOpen(!open)}>
         Kuralları tek tek ayarla <ChevronDown size={18} aria-hidden="true" />

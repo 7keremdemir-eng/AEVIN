@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react';
 import { type CSSProperties, useMemo } from 'react';
 import { at, decodeBoard, legalMoves, OFF, other, type Side } from '../../shared/engine';
-import { canDouble, isBearingOff, kindValue, WIN_LABELS } from '../../shared/game';
+import { canDouble, isBearingOff, kindValue } from '../../shared/game';
 import type { MatchView, RoomView } from '../../shared/protocol';
 import { serverNow } from '../client';
 import { Button } from '../ui/kit';
@@ -9,6 +9,12 @@ import { useAnchors } from './board-view';
 import { table, useSeat, useTable } from './table';
 
 const place = ({ x, y }: { x: number; y: number }): CSSProperties => ({ left: x, top: y });
+
+/** Kendiliğinden basılacak düğme, kalan süre boyunca içten dolar. */
+const countdown = (at: number | null) => ({
+  'data-auto': at !== null,
+  style: { '--wait': `${at === null ? 0 : Math.max(0, at - serverNow())}ms` } as CSSProperties,
+});
 
 /** Tahtanın üstünde, oyuncunun zar bölgesinde duran düğmeler. */
 export function BoardActions() {
@@ -32,23 +38,42 @@ interface ActionProps {
 function RollActions({ seat, room, shown }: ActionProps) {
   const anchors = useAnchors((s) => s.anchors);
   const sent = useTable((s) => s.sent);
+  const autoAt = useTable((s) => s.match?.autoAt ?? null);
   const { game, score, target } = shown;
   const mayDouble = canDouble(game, seat, room.options.rules, score, target);
   const { auto } = room.seats[seat]!;
-  // Zarı sunucu atacaksa düğme bir an görünüp kaybolmasın.
+  // Zarı sunucu hemen atacaksa düğme bir an görünüp kaybolmasın.
   const automatic = auto.roll || (auto.bearOff && isBearingOff(decodeBoard(game.board), seat));
-  if (!anchors || (automatic && !mayDouble)) return null;
+  if (!anchors || (automatic && autoAt === null)) return null;
   return (
-    <div className="board-actions" style={place(anchors.dice[seat])}>
-      <button type="button" className="roll-button" disabled={sent !== null} onClick={() => table.roll()}>
-        Zar at
-      </button>
+    <>
+      <div className="board-actions" style={place(anchors.dice[seat])}>
+        <button
+          key={autoAt}
+          type="button"
+          className="roll-button"
+          disabled={sent !== null}
+          onClick={() => table.roll()}
+          {...countdown(autoAt)}
+        >
+          Zar at
+        </button>
+      </div>
+      {/* Yanlışlıkla basılmasın diye zar düğmesinin yanında değil, tahtanın öbür yarısında durur. */}
       {mayDouble && (
-        <Button size="sm" disabled={sent !== null} onClick={() => table.double()}>
-          Katla <span className="num">×{game.cube * 2}</span>
-        </Button>
+        <div className="board-actions" style={place(anchors.dice[other(seat)])}>
+          <button
+            type="button"
+            className="double-button"
+            title="Katla (K)"
+            disabled={sent !== null}
+            onClick={() => table.double()}
+          >
+            Katla <small>oyun {game.cube * 2} puan olur</small>
+          </button>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -81,10 +106,7 @@ function MoveActions({ seat, room, shown }: ActionProps) {
           className="done-button"
           disabled={sent !== null}
           onClick={() => table.commit()}
-          style={
-            autoAt === null ? undefined : { animationDuration: `${Math.max(0, autoAt - serverNow())}ms` }
-          }
-          data-auto={autoAt !== null}
+          {...countdown(autoAt)}
         >
           Bitir
         </button>
@@ -126,6 +148,7 @@ export function Offers() {
     return (
       <section
         className="offer"
+        data-cube="true"
         role="alertdialog"
         aria-labelledby="offer-title"
         aria-describedby="offer-text"
@@ -159,8 +182,8 @@ export function Offers() {
       >
         <h2 id="offer-title">{name(offer.by)} pes ediyor</h2>
         <p id="offer-text">
-          Teklifi: {WIN_LABELS[offer.kind].toLocaleLowerCase('tr')}, sana{' '}
-          <strong className="num">{points}</strong> puan. Mars yapabileceğini düşünüyorsan devam edebilirsin.
+          Kabul edersen oyunu <strong className="num">{points}</strong> puanla alırsın.{' '}
+          {offer.kind === 'single' ? 'Mars' : 'Katmerli mars'} yapabileceğini düşünüyorsan oynamaya devam et.
         </p>
         <div>
           <Button variant="primary" onClick={() => table.answerResign(true)}>

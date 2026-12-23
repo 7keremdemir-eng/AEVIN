@@ -175,8 +175,11 @@ export const hasWon = (board: Board, side: Side): boolean => at(board, side, OFF
 export const isBearingOff = (board: Board, side: Side): boolean =>
   !hasContact(board) && isAllHome(board, side);
 
+export const MAX_CUBE = 64;
+
+/** İlk el oynanmadan, Crawford oyununda ve eldeki küp maçı bitirmeye yetiyorken katlanmaz. */
 export function canDouble(
-  game: Pick<GameState, 'phase' | 'turn' | 'cube' | 'cubeOwner' | 'crawford'>,
+  game: Pick<GameState, 'phase' | 'turn' | 'turnNo' | 'cube' | 'cubeOwner' | 'crawford'>,
   side: Side,
   rules: RoomRules,
   score: readonly [number, number],
@@ -186,9 +189,10 @@ export function canDouble(
     rules.cube &&
     game.phase === 'roll' &&
     game.turn === side &&
+    game.turnNo > 0 &&
     !game.crawford &&
     (game.cubeOwner === null || game.cubeOwner === side) &&
-    game.cube < 64 &&
+    game.cube < MAX_CUBE &&
     score[side] + game.cube < target
   );
 }

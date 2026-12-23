@@ -62,6 +62,34 @@ export default function RulesPage() {
         </section>
 
         <section>
+          <h2>Katlama küpü</h2>
+          <p>
+            Küp oyunun kaç puan olduğunu gösterir. Ortada 64 yazarak durur; bu, oyunun daha katlanmadığı
+            anlamına gelir.
+          </p>
+          <ul>
+            <li>
+              Sıran gelince zar atmadan <strong>Katla</strong>’ya basarsan oyunu iki kat puana çıkarmayı
+              teklif edersin. İlk el oynanmadan katlanmaz.
+            </li>
+            <li>
+              Rakibin kabul ederse oyun iki kat puanla sürer ve küp ona geçer. Bir dahaki sefere yalnızca o
+              katlayabilir.
+            </li>
+            <li>Rakibin bırakırsa oyunu katlanmadan önceki puanla sen kazanırsın.</li>
+            <li>Oyun bitince puan küple çarpılır: küp 2 iken mars 4 puandır.</li>
+            <li>
+              Birinin maçı kazanmasına tek puan kalınca sıradaki oyun küpsüz oynanır, sonrakilerde küp geri
+              gelir. Buna Crawford kuralı denir.
+            </li>
+          </ul>
+          <p className="muted">
+            Kabaca: dört oyunun üçünü alacak kadar öndeysen katla, dörtte birini alabileceksen kabul et. Küp
+            istemiyorsan odayı kurarken kapatabilirsin.
+          </p>
+        </section>
+
+        <section>
           <h2>Maç</h2>
           <p>
             Maçı, odayı kurarken seçilen puana ilk ulaşan kazanır; o puana varılana kadar yeni oyun başlar.
@@ -91,11 +119,6 @@ export default function RulesPage() {
                   <th scope="row">Katmerli mars</th>
                   <td>Yok, mars en fazla 2 puan.</td>
                   <td>Rakibin pulu evinde ya da kırıkta kaldıysa 3 puan.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Katlama küpü</th>
-                  <td>Yok.</td>
-                  <td>Var. Crawford kuralı uygulanır.</td>
                 </tr>
                 <tr>
                   <th scope="row">İlk el</th>

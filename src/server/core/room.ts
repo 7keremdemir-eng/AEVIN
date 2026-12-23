@@ -1,4 +1,5 @@
-import { type BotLevel, choosePlay, shouldDouble, shouldTake } from '../../bot';
+import { type BotLevel, choosePlay } from '../../bot';
+import { doublingGain, shouldTake } from '../../bot/cube';
 import { evaluate } from '../../bot/net';
 import {
   allPlays,
@@ -55,6 +56,8 @@ export const PACE = {
   pass: 1500,
   done: 1600,
   autoRoll: 550,
+  /** Katlamanın düşünüleceği yerde oto zar bu kadar bekler. */
+  cubeChoice: 2500,
   nextGame: 15_000,
 } as const;
 
@@ -63,6 +66,8 @@ export const CLAIM_AFTER = 60_000;
 /** Üst üste bu kadar kez süresini dolduran oyuncu maçı bırakmış sayılır. */
 export const MAX_TIMEOUTS = 3;
 const CHAT_KEEP = 100;
+/** Katlamak bundan pahalıya geliyorsa (oyunun değerine oranla) oto zar durup beklemez. */
+const WORTH_ASKING = 0.12;
 
 interface Seat {
   user: PublicUser;
@@ -143,7 +148,9 @@ function settle({ score, game }: Match, quitter: Side) {
   if (game.phase !== 'over' && game.log.some((entry) => entry.s === quitter)) {
     const odds = evaluate(decodeBoard(game.start), game.turn);
     const [loss, mars] = quitter === game.turn ? [1 - odds.win, odds.loseGammon] : [odds.win, odds.winGammon];
-    if (mars > loss / 2) kind = 'gammon';
+    // Katlamaya cevap vermeden kalkan, teklifi geri çevirmiş sayılır.
+    const refused = game.phase === 'double' && quitter !== game.turn;
+    if (!refused && mars > loss / 2) kind = 'gammon';
     points = kindValue(kind) * game.cube;
   }
   const final: [number, number] = [...score];
@@ -741,11 +748,14 @@ export class Room {
     const { options } = this.state;
     if (!canDouble(match.game, side, options.rules, match.score, match.target))
       throw new RoomError('Şu anda katlayamazsın.');
+    // Oyunun değeri değişiyor: eski değerle verilen pes teklifi düşer.
+    match.resignOffer = null;
     match.game.phase = 'double';
     match.game.log.push({ s: side, c: 'double' });
     this.setDeadline(options.turnSeconds > 0 ? Math.max(20, options.turnSeconds) : 0);
     this.plan();
     this.emit({ k: 'double', side });
+    this.botSays(side, 'offer', 0.7);
   }
 
   answerDouble(userId: string, take: boolean): void {
@@ -760,10 +770,12 @@ export class Room {
     const { game } = match;
     const responder = other(game.turn);
     game.log.push({ s: responder, c: take ? 'take' : 'drop' });
+    match.resignOffer = null;
     if (!take) {
       this.auto = null;
       this.emit({ k: 'drop', side: responder });
       this.finishGame(game.turn, 'single', 'drop');
+      if (match.winner === null) this.botSays(responder, 'drop', 0.7);
       return;
     }
     game.cube *= 2;
@@ -772,6 +784,7 @@ export class Room {
     this.setDeadline();
     this.plan();
     this.emit({ k: 'take', side: responder });
+    this.botSays(responder, 'take', 0.7);
   }
 
   // -------------------------------------------------------------- pes / terk
@@ -947,20 +960,22 @@ export class Room {
     const collecting = seat.auto.bearOff && isBearingOff(board, game.turn);
 
     if (game.phase === 'double') {
-      const responder = other(game.turn);
-      if (seats[responder]!.user.bot) this.schedule(1500, () => this.doAnswer(shouldTake(board, responder)));
+      const answering = seats[other(game.turn)]!.user.bot;
+      if (answering) this.schedule(1500, () => this.doAnswer(this.botTakes(answering)));
       return;
     }
 
     if (game.phase === 'roll') {
       const mayDouble = canDouble(game, game.turn, options.rules, match.score, match.target);
       if (bot) {
-        if (mayDouble && shouldDouble(board, game.turn)) this.schedule(1100, () => this.doDouble(game.turn));
+        if (mayDouble && doublingGain(match, this.judge(bot)) > 0)
+          this.schedule(1100, () => this.doDouble(game.turn));
         else this.schedule(650 + this.host.random() * 550, () => this.doRoll());
       } else if (this.takeover) {
         this.schedule(300, () => this.doRoll());
-      } else if ((seat.auto.roll || collecting) && !mayDouble) {
-        this.schedule(PACE.autoRoll, () => this.doRoll());
+      } else if (seat.auto.roll || collecting) {
+        const ask = mayDouble && doublingGain(match, this.judge('hard')) > -WORTH_ASKING;
+        this.schedule(ask ? PACE.cubeChoice : PACE.autoRoll, () => this.doRoll(), ask);
       }
       return;
     }
@@ -983,17 +998,22 @@ export class Room {
     this.schedule(first ? settle + 150 + thinking : PACE.step, () => this.stepScript());
   }
 
+  /** Robotun pul ve küp kararlarına ortak ayarlar. */
+  private judge(level: BotLevel) {
+    return { level, rules: this.state.options.rules, random: () => this.host.random() };
+  }
+
+  /** Cevap sırası olanın yerine: katlama kabul edilir mi? */
+  private botTakes(level: BotLevel): boolean {
+    return shouldTake(this.state.match!, this.judge(level));
+  }
+
   private makeScript(bot: BotLevel | undefined, collecting: boolean): Move[] | null {
     const { game } = this.state.match!;
     const { rules } = this.state.options;
     const board = decodeBoard(game.board);
     const choose = (level: BotLevel) =>
-      choosePlay(board, game.turn, game.left, {
-        level,
-        rules,
-        frozen: game.frozen,
-        random: () => this.host.random(),
-      });
+      choosePlay(board, game.turn, game.left, { ...this.judge(level), frozen: game.frozen });
     if (bot) return choose(bot);
     if (this.takeover) return choose('medium');
     if (this.manual) return null;
@@ -1031,7 +1051,7 @@ export class Room {
       return;
     }
     if (game.phase === 'double') {
-      this.doAnswer(shouldTake(decodeBoard(game.board), side));
+      this.doAnswer(this.botTakes('hard'));
       return;
     }
     this.takeover = true;

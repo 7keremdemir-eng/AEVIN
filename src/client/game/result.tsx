@@ -41,6 +41,7 @@ function GameResultCard({ room, shown, onHide }: { room: RoomView; shown: MatchV
   const nextAt = useTable((s) => s.match?.nextGameAt ?? null);
   const paused = useTable((s) => s.match?.paused ?? false);
   const left = Math.max(0, Math.ceil(((nextAt ?? 0) - useServerClock(nextAt !== null)) / 1000));
+  const { cube } = shown.game;
   const { winner, kind, points, reason } = shown.game.result!;
   const mars = kind === 'gammon' ? 'Mars!' : kind === 'backgammon' ? 'Katmerli mars!' : null;
   const mine = seat !== null ? room.seats[seat] : null;
@@ -53,6 +54,11 @@ function GameResultCard({ room, shown, onHide }: { room: RoomView; shown: MatchV
       </h2>
       {reason === 'drop' && <p className="muted">Katlama kabul edilmedi.</p>}
       {reason === 'resign' && <p className="muted">{room.seats[other(winner)]?.name} pes etti.</p>}
+      {cube > 1 && (
+        <p className="muted">
+          Küp {cube} olduğu için puan {cube} ile çarpıldı.
+        </p>
+      )}
       <ScoreLine players={room.seats} shown={shown} />
       <div className="result-actions">
         {mine && (

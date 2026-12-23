@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { type Board, cloneBoard, initialBoard, other, type Side, shift } from '../../shared/engine';
 import type { TurnLog } from '../../shared/game';
+import { hasCube } from '../../shared/options';
 import type { Replay } from '../../shared/protocol';
 import type { BoardRenderer, CubeState } from '../board/renderer';
 import type { BoardController } from './board-view';
@@ -49,13 +50,12 @@ export class Replayer implements BoardController {
   }
 
   positionAt(game: number, turn: number): Position {
-    const { games, options, match } = this.replay;
+    const { games, options } = this.replay;
     const score: [number, number] = [0, 0];
     for (const { result } of games.slice(0, game)) score[result.winner] += result.points;
     const current = games[game];
     const board = initialBoard();
-    let cube: CubeState | null =
-      options.rules.cube && match.target > 1 ? { value: 1, owner: null, offeredBy: null } : null;
+    let cube: CubeState | null = hasCube(options) ? { value: 1, owner: null, offeredBy: null } : null;
     const log = current?.log.slice(0, turn) ?? [];
     for (const entry of log) {
       for (const [from, to] of entry.m ?? []) shift(board, entry.s, from, to);

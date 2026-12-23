@@ -367,6 +367,13 @@
   &:disabled {
     opacity: 0.65;
   }
+
+  /* Kendiliğinden basılacaksa kalan süre düğmenin içinde dolar. */
+  &[data-auto="true"] {
+    background-image: linear-gradient(90deg, #e8694c, #e8694c);
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+  }
 }
 
 .roll-button {
@@ -376,6 +383,12 @@
   font-size: 20px;
   font-stretch: 108%;
   animation: appear 0.18s ease-out;
+
+  &[data-auto="true"] {
+    animation:
+      appear 0.18s ease-out,
+      fill var(--wait) linear forwards;
+  }
 }
 
 .done-button {
@@ -384,12 +397,48 @@
   border-radius: 19px;
   font-size: 16px;
 
-  /* Kendiliğinden bitecekse kalan süre düğmenin içinde dolar. */
   &[data-auto="true"] {
-    background-image: linear-gradient(90deg, #e8694c, #e8694c);
-    background-repeat: no-repeat;
-    background-size: 0% 100%;
-    animation: fill 1.6s linear forwards;
+    animation: fill var(--wait) linear forwards;
+  }
+}
+
+/* Küpün kendisi gibi: fildişi üstüne kırmızı */
+.double-button {
+  display: grid;
+  justify-items: center;
+  padding: 8px 20px 9px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ivory);
+  color: #8c1f10;
+  font-size: 18px;
+  font-weight: 760;
+  font-stretch: 108%;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5);
+  animation: appear 0.18s ease-out;
+  transition: transform 0.1s;
+
+  > small {
+    color: #57473a;
+    font-size: 13px;
+    font-weight: 560;
+    font-stretch: 94%;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: #fff;
+    }
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &:disabled {
+    opacity: 0.65;
   }
 }
 
@@ -479,11 +528,38 @@
   }
 }
 
+/* Cevap verecek olan tahtanın tamamını görmeli: kart üçgenlerin arasındaki boş şeride sığar. */
 .offer {
-  width: min(390px, 100%);
+  --width: 640px;
+  --shift: 0px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: start;
+  gap: 4px 20px;
+  width: min(var(--width), 100% - var(--shift));
+  margin-left: var(--shift);
+  padding: 14px 18px 16px 22px;
+  text-align: left;
+
+  /* Teklif edilen küp solda kalsın, kartın altında kaybolmasın. */
+  &[data-cube="true"] {
+    --width: 560px;
+    --shift: 150px;
+  }
+
+  /* Düğmeler yüksekse başlıkla metin birbirinden ayrılmasın. */
+  > h2 {
+    align-self: end;
+  }
+
+  > p {
+    align-self: start;
+    text-wrap: pretty;
+  }
 
   > div {
     display: flex;
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
     gap: 10px;
   }
 }
@@ -1346,6 +1422,33 @@
     grid-area: stage-start / 1 / dock-end / 2;
   }
 
+  /* Teklife cevap verecek olan tahtanın tamamını görmeli: kart tahtanın altında açılır. */
+  .stage-cards:has(> .offer) {
+    z-index: 4;
+    grid-area: dock-start / 1 / panel-end / 2;
+
+    > .offer {
+      align-self: start;
+    }
+  }
+
+  .offer {
+    --shift: 0px !important;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 16px;
+    padding: 24px;
+    text-align: center;
+
+    > div {
+      grid-area: auto;
+    }
+  }
+
+  .double-button {
+    padding-inline: 13px;
+  }
+
   .lounge > header .qr {
     width: 96px;
     height: 96px;
@@ -1466,10 +1569,29 @@
   }
 
   .lounge,
-  .result,
-  .offer {
+  .result {
     gap: 10px;
     padding: 14px 18px;
+  }
+
+  .offer {
+    --shift: 0px !important;
+    gap: 2px 14px;
+    padding: 8px 10px 8px 16px;
+
+    h2 {
+      font-size: 18px;
+    }
+
+    p {
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    > div {
+      flex-direction: column;
+      gap: 8px;
+    }
   }
 
   .panel-shade {

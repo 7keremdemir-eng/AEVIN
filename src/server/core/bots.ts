@@ -17,6 +17,9 @@ export const BOT_LINES = {
   hit: ['Kusura bakma, açık bırakmışsın.', 'Orası boş kalmaz ki.', 'Al bakalım bara.'],
   gotHit: ['Ayıp oluyor ama…', 'Vur bakalım, sıra bana da gelir.', 'Olsun, girerim ben oradan.'],
   refuse: ['Yok öyle kaçmak, mars kokusu alıyorum!', 'Olmaz evlat, oyuna devam.'],
+  offer: ['Katlıyorum, var mısın?', 'Küpü önüne koydum evlat.', 'Cesaretin varsa kabul et.'],
+  take: ['Kabul! Küp artık bende.', 'Korkan tavla oynamaz, kabul.', 'Ver bakalım şu küpü.'],
+  drop: ['Bu oyun senin olsun.', 'Zararın neresinden dönülse kâr.', 'Yok, bu kadarına girmem.'],
   win: ['Eline sağlık, güzel oyundu.', 'Tavlayı koltuğunun altına al.', 'Bir çay içersin artık.'],
   lose: ['Helal olsun, ustalaşmışsın.', 'Zar tutuyordun bugün.', 'Rövanş isterim!'],
 } as const;

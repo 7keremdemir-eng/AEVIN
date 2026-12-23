@@ -2,18 +2,22 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { choosePlay } from '../../src/bot';
 import { bearoffRolls } from '../../src/bot/bearoff';
+import { type CubeSpot, doublingGain, shouldTake, weighCube } from '../../src/bot/cube';
 import { shots } from '../../src/bot/features';
+import { matchEquity } from '../../src/bot/match-equity';
 import { evaluate, rawOutputs } from '../../src/bot/net';
 import {
   allPlays,
   at,
   decodeBoard,
   diceToLeft,
+  encodeBoard,
   initialBoard,
   OFF,
   other,
   type Side,
 } from '../../src/shared/engine';
+import { RULESETS } from '../../src/shared/options';
 import { board, seeded } from './helpers';
 
 interface Reference {
@@ -177,5 +181,94 @@ describe('seviyeler', () => {
 
   it('orta seviye kolayı belirgin biçimde yener', () => {
     expect(duel('medium', 'easy', 120, 4)).toBeGreaterThan(0.68);
+  });
+});
+
+describe('küp kararı', () => {
+  it('maç tablosu kendi içinde tutarlıdır', () => {
+    for (let mine = 1; mine <= 11; mine++)
+      for (let theirs = 1; theirs <= 11; theirs++) {
+        for (const crawfordPlayed of [false, true])
+          expect(
+            matchEquity(mine, theirs, crawfordPlayed) + matchEquity(theirs, mine, crawfordPlayed),
+          ).toBeCloseTo(1);
+        // Bana bir puan daha gerekse hep daha kötü.
+        expect(matchEquity(mine, theirs, false)).toBeGreaterThan(
+          mine < 11 ? matchEquity(mine + 1, theirs, false) : 0,
+        );
+      }
+    expect(matchEquity(0, 3, false)).toBe(1);
+    expect(matchEquity(3, -1, false)).toBe(0);
+  });
+
+  /** Maça bana `mine`, rakibe `theirs` puan kalmışken ortadaki küp. */
+  const spot = (mine: number, theirs: number, more: Partial<CubeSpot> = {}): CubeSpot => ({
+    game: { board: encodeBoard(initialBoard()), turn: 0, cube: 1, cubeOwner: null },
+    score: [11 - mine, 11 - theirs],
+    target: 11,
+    crawfordPlayed: false,
+    ...more,
+  });
+
+  /** Kazanma yüzdesi arttıkça kararın değiştiği yerler: katlama ve rakibin bırakması. */
+  function thresholds(at: CubeSpot, gammons = 0) {
+    const first = (test: (w: ReturnType<typeof weighCube>) => boolean) => {
+      for (let percent = 1; percent < 100; percent++) {
+        const win = percent / 100;
+        const outcome = {
+          win,
+          winGammon: win * gammons,
+          winBackgammon: 0,
+          loseGammon: (1 - win) * gammons,
+          loseBackgammon: 0,
+        };
+        if (test(weighCube(outcome, at, RULESETS.turkish))) return percent;
+      }
+      return 100;
+    };
+    return {
+      double: first((w) => Math.min(w.take, w.drop) > w.hold),
+      drop: first((w) => w.take > w.drop),
+    };
+  }
+
+  it('eşikler bilinen küp kuramıyla örtüşür', () => {
+    // Uzun maçta: onda yediye yakın öndeysen katla, dörtte birden azını alacaksan bırak.
+    const long = thresholds(spot(11, 11));
+    expect(long.double).toBeGreaterThanOrEqual(65);
+    expect(long.double).toBeLessThanOrEqual(72);
+    expect(long.drop).toBeGreaterThanOrEqual(75);
+    expect(long.drop).toBeLessThanOrEqual(80);
+    // İkisine de iki puan kala: yarıyı geçen katlar, üçte birden azını alacak olan bırakır.
+    expect(thresholds(spot(2, 2))).toEqual({ double: 51, drop: 68 });
+    // Rakibe tek puan kalmış, Crawford oyunu geçmiş: geridekinin kaybedeceği bir şey yok.
+    expect(thresholds(spot(4, 1, { crawfordPlayed: true })).double).toBe(1);
+  });
+
+  it('kazanmaya yeten küp katlanmaz, mars peşindeki katlamayıp oynar', () => {
+    const enough = spot(2, 6, { game: { ...spot(2, 6).game, cube: 2, cubeOwner: 0 } });
+    expect(thresholds(enough).double).toBe(100);
+    const crushing = { win: 0.95, winGammon: 0.7, winBackgammon: 0, loseGammon: 0, loseBackgammon: 0 };
+    const doubles = (outcome: typeof crushing) => {
+      const { hold, take, drop } = weighCube(outcome, spot(9, 9), RULESETS.turkish);
+      return Math.min(take, drop) > hold;
+    };
+    expect(doubles(crushing)).toBe(false);
+    expect(doubles({ ...crushing, winGammon: 0 })).toBe(true);
+  });
+
+  it('tahtaya bakıp katlar, kabul eder, bırakır', () => {
+    const options = { level: 'hard', rules: RULESETS.turkish } as const;
+    const on = (b: ReturnType<typeof board>) => {
+      const at = spot(7, 7);
+      return { ...at, game: { ...at.game, board: encodeBoard(b) } };
+    };
+    const even = on(initialBoard());
+    const ahead = on(board({ 6: 3, 5: 3, 4: 3, 3: 2 }, { 6: 4, 5: 4, 4: 3, 3: 3 }));
+    const lost = on(board({ 1: 2 }, { 6: 5, 5: 3 }));
+    const decide = (at: CubeSpot) => [doublingGain(at, options) > 0, shouldTake(at, options)];
+    expect(decide(even)).toEqual([false, true]);
+    expect(decide(ahead)).toEqual([true, false]);
+    expect(decide(lost)).toEqual([true, false]);
   });
 });

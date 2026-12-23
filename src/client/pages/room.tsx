@@ -151,7 +151,8 @@ function TopBar({ code, onLeave }: { code: string; onLeave(): void }) {
         {options.target === 1 ? 'Tek oyun' : `${options.target} puanlık maç`}
         <small>
           {game ? `${game.no}. oyun` : RULESET_NAMES[rulesetOf(options.rules)]}
-          {game?.crawford && ' · Crawford: küp yok'}
+          {game && game.cube > 1 && ` · Küp ${game.cube}`}
+          {game?.crawford && ' · Küpsüz'}
           {!options.ranked && ' · Dostluk'}
         </small>
       </h1>
@@ -367,6 +368,9 @@ function useShortcuts(): void {
           break;
         case 'z':
           table.undo();
+          break;
+        case 'k':
+          table.double();
           break;
         case 'h':
           if (useTable.getState().room?.seats.some((s) => s?.bot)) void table.askHint();

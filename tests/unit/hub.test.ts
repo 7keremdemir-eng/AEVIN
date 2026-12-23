@@ -305,17 +305,48 @@ describe('oyun akışı', () => {
 });
 
 describe('katlama küpü', () => {
-  const international = { rules: RULESETS.international, target: 5 };
+  /** Küpün ortada olduğu, ilk eli oynanmış oyunda sıra `turn` tarafındadır. */
+  function atRoll(world: World, options: Parameters<Client['create']>[0], turn: Side, layout?: string) {
+    const seated = seat(world, options);
+    for (const p of [seated.a, seated.b]) p.send({ t: 'auto', auto: manual });
+    for (let i = 0; i < 2; i++) playTurn(seated.by);
+    world.hub.roomByCode(seated.code)!.arrange({
+      phase: 'roll',
+      turn,
+      turnNo: 2,
+      dice: null,
+      left: [],
+      moves: [],
+      ...(layout && { board: layout, start: layout }),
+    });
+    return seated;
+  }
+
+  /** İlk oyuncu ikincisini mars etmek üzere. */
+  const crushing = encodeBoard(board({ 1: 2, 2: 2 }, { 24: 2, 13: 13 }));
+
+  it('yeni odada açık gelir, ilk el oynanmadan katlanmaz', () => {
+    const world = new World();
+    const { a, by } = seat(world, { target: 5 });
+    const double = () => {
+      const player = by(a.match.game.turn);
+      player.send({ t: 'double' });
+      return player.last('toast')?.text;
+    };
+    expect(double()).toMatch(/katlayamazsın/);
+    playTurn(by);
+    double();
+    expect(a.match.game.phase).toBe('double');
+  });
 
   it('kabul edilince değer ikiye katlanır ve küp el değiştirir', () => {
     const world = new World();
-    const { a, by, code } = seat(world, international);
-    world.hub.roomByCode(code)!.arrange({ phase: 'roll', turn: 0, dice: null, left: [], moves: [] });
+    const { a, b } = atRoll(world, { target: 5 }, 0);
     a.send({ t: 'double' });
     expect(a.match.game.phase).toBe('double');
     a.send({ t: 'answer', take: true });
     expect(a.last('toast')!.text).toMatch(/rakibinde/);
-    by(1).send({ t: 'answer', take: true });
+    b.send({ t: 'answer', take: true });
     expect(a.match.game).toMatchObject({ cube: 2, cubeOwner: 1, phase: 'roll', turn: 0 });
     a.send({ t: 'double' });
     expect(a.last('toast')!.text).toMatch(/katlayamazsın/);
@@ -323,12 +354,123 @@ describe('katlama küpü', () => {
 
   it('reddedilince katlayan eski değer kadar puan alır', () => {
     const world = new World();
-    const { a, b, code } = seat(world, international);
-    world.hub.roomByCode(code)!.arrange({ phase: 'roll', turn: 1, dice: null, left: [], moves: [] });
+    const { a, b } = atRoll(world, { target: 5 }, 1);
     b.send({ t: 'double' });
     a.send({ t: 'answer', take: false });
     expect(b.match.score).toEqual([0, 1]);
     expect(b.match.games[0]!.result.reason).toBe('drop');
+  });
+
+  it('marsı da çarpar; maça tek puan kalınca yalnızca bir oyun küpsüz oynanır', () => {
+    const world = new World();
+    const { a, b, by, code } = atRoll(world, { target: 5 }, 0);
+    const next = () => {
+      for (const p of [a, b]) p.send({ t: 'ready', seed: 'cd'.repeat(16) });
+      while (a.match.game.phase === 'opening') world.advance(500);
+      playTurn(by);
+      return a.match.game;
+    };
+    a.send({ t: 'double' });
+    b.send({ t: 'answer', take: true });
+    winByMars(world, { by, code }, 0);
+    expect(a.match).toMatchObject({ score: [4, 0], games: [{ result: { kind: 'gammon', points: 4 } }] });
+
+    const crawford = next();
+    expect(crawford).toMatchObject({ no: 2, crawford: true, phase: 'roll' });
+    by(crawford.turn).send({ t: 'double' });
+    expect(a.match.game.phase).toBe('roll');
+    a.send({ t: 'resign', kind: 'single' });
+    if (b.match.resignOffer) b.send({ t: 'resign.answer', accept: true });
+    expect(a.match.score).toEqual([4, 1]);
+
+    next();
+    expect(a.match.game).toMatchObject({ no: 3, crawford: false });
+    if (a.match.game.turn === 0) playTurn(by);
+    b.send({ t: 'double' });
+    expect(a.match.game.phase).toBe('double');
+    expect(world.errors).toEqual([]);
+  });
+
+  it('katlanınca, önceki değerle verilmiş pes teklifi düşer', () => {
+    const world = new World();
+    const { a, b } = atRoll(world, { target: 5 }, 0);
+    b.send({ t: 'resign', kind: 'single' });
+    expect(a.match.resignOffer).toEqual({ by: 1, kind: 'single' });
+    a.send({ t: 'double' });
+    expect(a.match.resignOffer).toBeNull();
+    a.send({ t: 'resign', kind: 'single' });
+    b.send({ t: 'answer', take: true });
+    expect(b.match).toMatchObject({ resignOffer: null, score: [0, 0], game: { cube: 2 } });
+  });
+
+  it('oto zar, katlayabilecek oyuncuya öndeyken karar süresi tanır', () => {
+    const calm = new World();
+    const even = atRoll(calm, { target: 5 }, 0).a;
+    even.send({ t: 'auto', auto });
+    expect(even.match.autoAt).toBeNull();
+    calm.advance(600);
+    expect(even.match.game.phase).toBe('move');
+
+    const world = new World();
+    const ahead = encodeBoard(board({ 6: 3, 5: 3, 4: 3 }, { 6: 4, 5: 4, 4: 3, 3: 3 }));
+    const { a, b } = atRoll(world, { target: 5 }, 0, ahead);
+    a.send({ t: 'auto', auto });
+    expect(a.match.autoAt).toBe(world.time + 2500);
+    world.advance(2400);
+    expect(a.match.game.phase).toBe('roll');
+    a.send({ t: 'double' });
+    b.send({ t: 'answer', take: true });
+    // Küp artık rakibinde: beklemeye gerek yok.
+    expect(a.match).toMatchObject({ autoAt: null, game: { phase: 'roll' } });
+    world.advance(600);
+    expect(a.match.game.dice).not.toBeNull();
+  });
+
+  it('süresi dolanın yerine skora bakılarak cevap verilir', () => {
+    for (const [layout, taken] of [
+      [undefined, true],
+      [crushing, false],
+    ] as const) {
+      const world = new World();
+      const { a } = atRoll(world, { target: 5, turnSeconds: 30 }, 0, layout);
+      a.send({ t: 'double' });
+      world.advance(34_000);
+      expect(a.all('g').some((m) => m.ev.k === (taken ? 'take' : 'drop'))).toBe(true);
+    }
+  });
+
+  it('teklifi cevaplamadan kalkan onu geri çevirmiş sayılır', () => {
+    const world = new World();
+    const { a, b } = atRoll(world, { target: 5 }, 0, crushing);
+    expect(a.match.ifLeft[1]).toEqual({ winner: 0, score: [2, 0] });
+    a.send({ t: 'double' });
+    expect(a.match.ifLeft[1]).toEqual({ winner: 0, score: [1, 0] });
+    b.send({ t: 'forfeit' });
+    expect(a.match).toMatchObject({ winner: 0, score: [1, 0], games: [{ result: { kind: 'single' } }] });
+  });
+
+  it('bot sırası gelince katlar, teklife cevap verir; maç takılmadan biter', () => {
+    const world = new World(7);
+    const a = world.player('Kerem');
+    a.create({ target: 7 }, 'medium');
+    a.send({ t: 'auto', auto: { ...auto, roll: false } });
+    world.advance(3000);
+    for (let i = 0; i < 1000 && a.match.winner === null; i++) {
+      world.advance(1000);
+      const { game } = a.match;
+      if (a.match.winner !== null || game.phase === 'opening') continue;
+      if (game.phase === 'over') a.send({ t: 'ready', seed: 'cd'.repeat(16) });
+      else if (game.phase === 'double' && game.turn === 1) a.send({ t: 'answer', take: true });
+      else if (game.phase !== 'double' && game.turn === 0) {
+        if (game.phase === 'roll' && game.turnNo % 5 === 0) a.send({ t: 'double' });
+        if (a.match.game.phase !== 'double') playTurn(() => a);
+      }
+    }
+    const said = a.all('g').map((m) => `${m.ev.k}${'side' in m.ev ? m.ev.side : ''}`);
+    expect(said).toEqual(expect.arrayContaining(['double0', 'take1', 'double1', 'take0']));
+    expect(a.match.winner).not.toBeNull();
+    expect(a.match.score[a.match.winner!]).toBeGreaterThanOrEqual(7);
+    expect(world.errors).toEqual([]);
   });
 });
 

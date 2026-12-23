@@ -39,8 +39,11 @@ export interface Options {
 }
 
 let counter = 0;
+/** Aynı anda koşan testler (işçiler) birbirinin adını almasın. */
 export const uniqueName = (name: string): string =>
-  `${name} ${(Date.now() % 46656).toString(36)}${(counter++).toString(36)}`;
+  `${name} ${[Date.now() % 46656, Number(process.env.TEST_WORKER_INDEX ?? 0), counter++]
+    .map((n) => n.toString(36))
+    .join('')}`;
 
 /** Bir tarayıcı penceresindeki oyuncu ya da izleyici. */
 export class Player {

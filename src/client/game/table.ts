@@ -11,7 +11,8 @@ import {
   OFF,
   type Side,
 } from '../../shared/engine';
-import { type GameState, playMove, type TurnLog, undoMove, type WinKind } from '../../shared/game';
+import { canDouble, type GameState, playMove, type TurnLog, undoMove, type WinKind } from '../../shared/game';
+import { hasCube } from '../../shared/options';
 import type {
   AutoPrefs,
   ChatMessage,
@@ -221,7 +222,7 @@ class Table {
 
   private cubeOf(m: MatchView | null): CubeState | null {
     const { room } = this.state;
-    if (!room?.options.rules.cube || !m || m.target === 1 || m.game.crawford) return null;
+    if (!room || !hasCube(room.options) || !m || m.game.crawford) return null;
     const offered = m.game.phase === 'double';
     return {
       value: offered ? m.game.cube * 2 : m.game.cube,
@@ -379,7 +380,7 @@ class Table {
         this.pending = [];
         this.set({ shown: m, selected: null, hint: null, sent: null, final: null });
         this.syncBoard();
-        if (m.target > 1) this.banner(`${ev.no}. oyun`, 'info');
+        if (m.target > 1) this.banner(`${ev.no}. oyun${m.game.crawford ? ', küpsüz' : ''}`, 'info');
         return;
 
       case 'opening': {
@@ -720,7 +721,10 @@ class Table {
   }
 
   double(): void {
-    if (this.state.sent) return;
+    const { shown, sent } = this.state;
+    const { seat } = this;
+    if (sent || !shown || seat === null) return;
+    if (!canDouble(shown.game, seat, this.rules, shown.score, shown.target)) return;
     this.ask('double');
     this.link.notify({ t: 'double' });
   }

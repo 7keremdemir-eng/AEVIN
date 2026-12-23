@@ -58,6 +58,8 @@ test('bota karşı oynanır, ipucu istenip önerilen el oynanır', async ({ brow
   await me.button('Bota karşı').click();
   const dialog = me.page.getByRole('dialog', { name: 'Bota karşı oyna' });
   await dialog.getByRole('radio', { name: /Çırak Temel/ }).check();
+  // Bot araya katlama teklifi sokmasın.
+  await dialog.getByRole('switch', { name: 'Katlama küpü' }).uncheck();
   await dialog.getByRole('button', { name: 'Masaya otur' }).click();
   await me.boardReady();
   await expect(me.page.getByRole('region', { name: 'Çırak Temel' })).toBeVisible();
