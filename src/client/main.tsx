@@ -20,9 +20,11 @@ if (PAGES) {
     import('./salon/salon'),
     import('wouter/use-hash-location'),
   ]);
+  // Buluşma yeri adresten türer; aynı sayfanın farklı yazılışları ayrı yer sayılmasın.
+  const site = `${location.host}${location.pathname}`.replace(/index\.html$/, '').toLowerCase();
   const relays = localStorage.getItem('tavla.aktarici')?.split(',');
   const salon = new Salon({
-    name: `${location.host}${location.pathname} ${PROTOCOL_VERSION}`,
+    name: `${site} ${PROTOCOL_VERSION}`,
     ...(relays && { relays }),
     token: savedToken,
     onSolo: (solo) => useApp.setState({ solo }),

@@ -1,6 +1,6 @@
 /**
  * Pages sürümünün kullandığı herkese açık aktarıcıları gerçek ağda yoklar:
- * bağlanma, iki yönlü gecikme, 30 KB'lık mesaj, saklanan kayıt ve vasiyet.
+ * bağlanma, gecikme, peş peşe mesajlar, 30 KB'a kadar saklanan kayıtlar ve vasiyet.
  *
  *   npx tsx tools/relays.ts            uygulamanın kullandıkları
  *   npx tsx tools/relays.ts wss://…    denenecek başka bir aktarıcı
@@ -80,23 +80,25 @@ async function check(url: string): Promise<string> {
   const came = b.got.flatMap(({ data }) => (data as { i?: number }).i ?? []);
   if (came.join() !== series.join()) throw new Error(`peş peşe 60 mesajdan gelenler: ${came}`);
 
-  const noise = Array.from({ length: 40_000 }, () => Math.random().toString(36)[2]).join('');
-  a.relay.send('defter', { noise }, true);
+  // Skor tablosu büyüdükçe saklanan kayıt da büyür: hangi boya kadar saklıyor?
+  const noise = (kb: number) =>
+    Array.from({ length: kb * 1550 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+  const sizes = [1, 10, 30].map((kb) => ({ kb, text: noise(kb) }));
+  for (const { kb, text } of sizes) a.relay.send(`boy/${kb}`, text, true);
   a.relay.send('oda/BIR', 'ilk', true);
   a.relay.send('oda/BIR', 'son', true);
   a.relay.send('oda/IKI', 'silinecek', true);
   a.relay.forget('oda/IKI');
   await pause(500);
-  const late = new Peer(url, name, 'c', ['defter', 'oda/+']);
+  const late = new Peer(url, name, 'c', ['boy/+', 'oda/+']);
   await late.ready();
-  await late.receive(
-    (data, topic) => topic === 'defter' && (data as { noise: string }).noise === noise,
-    'saklanan defter',
-  );
   await late.receive((data, topic) => topic === 'oda/BIR' && data === 'son', 'saklanan oda');
-  await pause(300);
+  await pause(1500);
+  const kept = sizes.filter(({ kb, text }) =>
+    late.got.some(({ topic, data }) => topic === `boy/${kb}` && data === text),
+  );
   const ghost = late.got.some(({ topic, data }) => topic === 'oda/IKI' && data !== undefined);
-  for (const topic of ['defter', 'oda/BIR']) a.relay.forget(topic);
+  for (const topic of [...sizes.map(({ kb }) => `boy/${kb}`), 'oda/BIR']) a.relay.forget(topic);
   await pause(300);
 
   const from = performance.now();
@@ -105,7 +107,7 @@ async function check(url: string): Promise<string> {
   return [
     `bağlanma ${Math.round(connect)} ms`,
     `gecikme ortanca ${Math.round(trips[5]!)} ms, en çok ${Math.round(trips[9]!)} ms`,
-    'saklanan kayıt tamam',
+    `saklanan kayıtlar ${kept.map(({ kb }) => kb).join('+') || 0} KB`,
     ghost ? 'SİLİNEN KAYIT GERİ GELDİ' : 'silme tamam',
     `vasiyet ${Math.round(will)} ms`,
   ].join(' · ');
