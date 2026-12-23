@@ -81,11 +81,15 @@ jobs:
       - run: npm run build:pages
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+      # Adım yeniden çalıştırılınca önceki denemenin paketiyle karışmasın.
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist/pages
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - run: npx playwright install --with-deps --only-shell chromium
       - name: Yayındaki site açılıyor mu?
         run: npx tsx tools/live.ts ${{ steps.deployment.outputs.page_url }}
