@@ -19,7 +19,7 @@ Arkadaşlarınla tarayıcıda canlı oynanan tavla. Oda kur, linki gönder; arka
 
 ## Oyna
 
-**https://7keremdemir-eng.github.io/Project-gibi-Project/**
+**https://7keremdemir-eng.github.io/AEVIN/**
 
 Adresi aç, takma ad seç, oda kur, linki gönder. Bu adres GitHub Pages'te ücretsiz durur ve ana dala her gönderimde kendiliğinden güncellenir.
 
