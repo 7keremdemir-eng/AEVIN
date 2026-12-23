@@ -220,6 +220,11 @@
   font-weight: 620;
 }
 
+.shut-out {
+  color: var(--text);
+  font-weight: 620;
+}
+
 .away {
   display: inline-flex;
   flex-wrap: wrap;
@@ -464,6 +469,11 @@
   font-stretch: 110%;
   white-space: nowrap;
   animation: banner 1.7s both;
+
+  /* Hareket istenmiyorsa canlandırma anında biter ve yazı hiç görünmezdi; düz dursun. */
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 
   &[data-tone="double"] {
     background: var(--brass);
@@ -928,6 +938,11 @@
   .log-moves {
     overflow-wrap: anywhere;
     line-height: 1.3;
+
+    /* Zarsız satırda yazı, zarların yerinden başlar. */
+    &:nth-child(3) {
+      grid-column: 3 / -1;
+    }
   }
 }
 

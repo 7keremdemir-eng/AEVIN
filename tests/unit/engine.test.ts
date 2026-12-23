@@ -15,6 +15,7 @@ import {
   hasContact,
   INITIAL_BOARD,
   initialBoard,
+  isShutOut,
   isValidBoard,
   legalMoves,
   type Move,
@@ -63,9 +64,17 @@ describe('hamle üretimi', () => {
     expect(keys(legalMoves(b, 0, [3, 1]))).toEqual(['25/22']);
   });
 
-  it('kapalı eve giremeyen oyuncu gele atar', () => {
-    const b = board({ [BAR]: 1, 13: 2 }, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 });
+  it('altı kapı da kapalıysa kırık pul hiçbir zarla giremez', () => {
+    const walls = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 };
+    const b = board({ [BAR]: 1, 13: 2 }, walls);
     for (let d = 1; d <= 6; d++) expect(legalMoves(b, 0, [d])).toEqual([]);
+    expect(isShutOut(b, 0)).toBe(true);
+    expect(isShutOut(b, 1)).toBe(false);
+    expect(isShutOut(board(walls, { [BAR]: 2 }), 1)).toBe(true);
+    // Kırık yoksa, bir kapı açıksa ya da tek pulla tutuluyorsa zar atılır.
+    expect(isShutOut(board({ 24: 0, 13: 2 }, walls), 0)).toBe(false);
+    expect(isShutOut(board({ [BAR]: 1 }, { ...walls, 4: 0 }), 0)).toBe(false);
+    expect(isShutOut(board({ [BAR]: 1 }, { ...walls, 1: 1 }), 0)).toBe(false);
   });
 
   it('ikisi birden oynanamıyorsa büyük zar zorunludur', () => {

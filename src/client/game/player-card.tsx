@@ -1,6 +1,6 @@
 import { CircleArrowOutUpRight, Dices, WifiOff } from 'lucide-react';
 import { memo, useEffect } from 'react';
-import { at, decodeBoard, OFF, other, pipCount, type Side } from '../../shared/engine';
+import { at, decodeBoard, isShutOut, OFF, other, pipCount, type Side } from '../../shared/engine';
 import type { SeatView } from '../../shared/protocol';
 import { sound } from '../sound/sound';
 import { useServerClock } from '../ui/hooks';
@@ -49,9 +49,17 @@ function Away({ since, side }: { since: number; side: Side }) {
   );
 }
 
-function Status({ seat, side, turn }: { seat: SeatView; side: Side; turn: boolean }) {
+interface StatusProps {
+  seat: SeatView;
+  side: Side;
+  turn: boolean;
+  shutOut: boolean;
+}
+
+function Status({ seat, side, turn, shutOut }: StatusProps) {
   const mySeat = useSeat();
   if (!seat.connected && seat.awaySince !== null) return <Away since={seat.awaySince} side={side} />;
+  if (shutOut) return <span className="shut-out">Kapılar kapalı</span>;
   if (turn && mySeat === side) return <span className="your-turn">Sıra sende</span>;
   return <Rank user={seat} />;
 }
@@ -80,6 +88,9 @@ export const PlayerCard = memo(function PlayerCard({ side, place }: { side: Side
   const board = game && decodeBoard(game.board);
   const deciding = game && (game.phase === 'double' ? other(game.turn) : game.turn);
   const active = game !== null && game.phase !== 'over' && game.phase !== 'opening' && deciding === side;
+  // Rakibin evi kapalıyken el hep geçer; oyuncu neden oynamadığını burada görür.
+  const shutOut =
+    board !== null && (game?.phase === 'roll' || game?.phase === 'move') && isShutOut(board, side);
   const { turnSeconds } = room.options;
 
   return (
@@ -97,7 +108,7 @@ export const PlayerCard = memo(function PlayerCard({ side, place }: { side: Side
       <div className="player-id">
         <strong>{seat.name}</strong>
         <small>
-          <Status seat={seat} side={side} turn={active} />
+          <Status seat={seat} side={side} turn={active} shutOut={shutOut} />
         </small>
       </div>
       {board && (

@@ -31,7 +31,7 @@ import { Lounge } from '../game/lounge';
 import { RoomPanel } from '../game/panel';
 import { PlayerCard } from '../game/player-card';
 import { Result } from '../game/result';
-import { table, useBottom, useSeat, useTable } from '../game/table';
+import { isPassing, table, useBottom, useSeat, useTable } from '../game/table';
 import { messageOf, toast, useApp } from '../state/app';
 import { setSettings, useSettings } from '../state/settings';
 import { useMediaQuery, useTitle } from '../ui/hooks';
@@ -318,8 +318,9 @@ function useRoomTitle(code: string): void {
   );
   const me = useApp((s) => s.me?.id);
   const myTurn = useTable((s) => {
-    const game = s.shown?.winner === null ? s.shown.game : null;
-    if (!game || !me || !['roll', 'move', 'double'].includes(game.phase)) return false;
+    if (!s.shown || !me || s.shown.winner !== null || isPassing(s.shown)) return false;
+    const { game } = s.shown;
+    if (!['roll', 'move', 'double'].includes(game.phase)) return false;
     const side = game.phase === 'double' ? other(game.turn) : game.turn;
     return s.room?.seats[side]?.id === me;
   });

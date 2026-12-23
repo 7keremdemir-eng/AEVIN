@@ -3,7 +3,16 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { frameCamera } from '../../src/client/board/camera';
 import { CHECKER, makeLayout, pointX } from '../../src/client/board/layout';
 import type { Settings } from '../../src/client/state/settings';
-import { at, BAR, decodeBoard, legalMoves, type Move, OFF, type Side } from '../../src/shared/engine';
+import {
+  at,
+  BAR,
+  decodeBoard,
+  isShutOut,
+  legalMoves,
+  type Move,
+  OFF,
+  type Side,
+} from '../../src/shared/engine';
 import { type RoomRules, RULESETS } from '../../src/shared/options';
 
 export const VIEWPORTS = {
@@ -236,6 +245,11 @@ export class Player {
       now.winner === null;
     // Rakibin ekranı hamleyi canlandırırken geride kalabilir; sıra çoktan geçmişse yapacak iş yok.
     if (mine(probe) && probe.phase === 'roll') {
+      // Kapılar kapalıysa zar düğmesi çıkmaz, el kendiliğinden geçer.
+      if (isShutOut(decodeBoard(probe.board), side)) {
+        await this.until((now) => !mine(now));
+        return;
+      }
       await this.button('Zar at').click();
       probe = await this.until((now) => !mine(now) || (now.phase === 'move' && !now.rolling));
     }

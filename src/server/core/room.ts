@@ -7,6 +7,7 @@ import {
   type Dice,
   decodeBoard,
   diceAt,
+  isShutOut,
   type Move,
   other,
   type Side,
@@ -55,6 +56,7 @@ export const PACE = {
   step: 460,
   pass: 1500,
   done: 1600,
+  /** Oto zar da, kapılar kapalıyken geçen el de bu kadar bekler. */
   autoRoll: 550,
   /** Katlamanın düşünüleceği yerde oto zar bu kadar bekler. */
   cubeChoice: 2500,
@@ -657,6 +659,11 @@ export class Room {
     const match = this.state.match!;
     const { game } = match;
     const side = game.turn;
+    // Hangi zar gelse giremeyecek: boşuna attırılmaz, el geçer.
+    if (isShutOut(decodeBoard(game.board), side)) {
+      this.doCommit();
+      return;
+    }
     const dice = this.nextDice();
     setDice(game, dice);
     this.countDice(side, dice);
@@ -711,7 +718,7 @@ export class Room {
     const side = game.turn;
     const entry: TurnLog = {
       s: side,
-      d: game.dice!,
+      ...(game.dice && { d: game.dice }),
       m: game.moves.map((m) => [m.from, m.to] as [number, number]),
     };
     game.log.push(entry);
@@ -719,7 +726,7 @@ export class Room {
     const hits = game.moves.filter((m) => m.hit).length;
     match.stats[side].hits += hits;
     const passed = game.moves.length === 0;
-    if (passed) match.stats[side].passes++;
+    if (passed && game.dice) match.stats[side].passes++;
 
     const board = decodeBoard(game.board);
     if (hasWon(board, side)) {
@@ -811,6 +818,7 @@ export class Room {
       return;
     }
     match.resignOffer = { by: side, kind };
+    this.plan();
     this.emit({ k: 'resign', side, kind });
   }
 
@@ -819,8 +827,12 @@ export class Room {
     const offer = match.resignOffer;
     if (!offer || offer.by === side) return;
     match.resignOffer = null;
-    if (accept) this.finishGame(side, offer.kind, 'resign');
-    else this.emit({ k: 'refuse', side });
+    if (accept) {
+      this.finishGame(side, offer.kind, 'resign');
+      return;
+    }
+    this.plan();
+    this.emit({ k: 'refuse', side });
   }
 
   /** Maçı yarıda bırakır. */
@@ -967,13 +979,15 @@ export class Room {
 
     if (game.phase === 'roll') {
       const mayDouble = canDouble(game, game.turn, options.rules, match.score, match.target);
+      // Rakip pes teklifine cevap vermeden oto zar oyunu sürdürmez.
+      const rolls = (seat.auto.roll || collecting) && !match.resignOffer;
       if (bot) {
         if (mayDouble && doublingGain(match, this.judge(bot)) > 0)
           this.schedule(1100, () => this.doDouble(game.turn));
         else this.schedule(650 + this.host.random() * 550, () => this.doRoll());
       } else if (this.takeover) {
         this.schedule(300, () => this.doRoll());
-      } else if (seat.auto.roll || collecting) {
+      } else if (rolls || isShutOut(board, game.turn)) {
         const ask = mayDouble && doublingGain(match, this.judge('hard')) > -WORTH_ASKING;
         this.schedule(ask ? PACE.cubeChoice : PACE.autoRoll, () => this.doRoll(), ask);
       }

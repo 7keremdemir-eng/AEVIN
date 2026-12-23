@@ -41,7 +41,8 @@ export default function RulesPage() {
           <h2>Kırmak</h2>
           <p>
             Hanede tek duran pul açıktır. Rakip üstüne gelirse pul kırılır ve ortadaki çıtaya konur. Kırık
-            pulun varken başka pul oynayamazsın; önce onu rakibin evinden içeri sokman gerekir.
+            pulun varken başka pul oynayamazsın; önce onu rakibin evinden içeri sokman gerekir. Rakip evindeki
+            altı kapıyı da kapatmışsa boşuna zar atmazsın: bir kapı açılana kadar sıra hep ona geçer.
           </p>
         </section>
 

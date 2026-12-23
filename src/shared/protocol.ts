@@ -7,7 +7,7 @@ import type { PrankId, ReactionId } from './social';
 export type { ClientMessage, ClientNotice, ClientRequest } from '../server/core/messages';
 
 /** Uyumsuz istemciler (eski sekme) sayfayı yenilemeye yönlendirilir. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export interface AutoPrefs {
   /** Sıra gelince zarı kendiliğinden at. */
@@ -91,7 +91,7 @@ export interface DiceStats {
   sixes: number;
   /** Kırdığı pul sayısı. */
   hits: number;
-  /** Oynayamadan geçtiği el (gele). */
+  /** Zar atıp hiç oynayamadığı el (gele). */
   passes: number;
 }
 

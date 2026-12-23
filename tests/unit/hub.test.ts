@@ -287,20 +287,144 @@ describe('oyun akışı', () => {
     expect(played.ev).toMatchObject({ entry: { d: [1, 1], m: Array(4).fill([1, 0]) } });
   });
 
-  it('kapalı eve giremeyen el "gele" sayılıp kendiliğinden geçer', () => {
+  it('zarı kapalı kapıya denk gelen kırık pul "gele" sayılıp geçer', () => {
     const world = new World();
     const { a, code } = seat(world);
+    const stuck = encodeBoard(board({ 25: 1, 13: 14 }, { 6: 3, 5: 3, 8: 9 }));
     world.hub.roomByCode(code)!.arrange({
-      phase: 'roll',
+      phase: 'move',
       turn: 0,
-      board: encodeBoard(board({ 25: 1, 13: 14 }, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 3 })),
+      dice: [6, 5],
+      left: [6, 5],
+      moves: [],
+      board: stuck,
+      start: stuck,
     });
-    a.send({ t: 'roll' });
     world.advance(4000);
     const commit = a.all('g').findLast((m) => m.ev.k === 'commit')!;
-    expect(commit.ev).toMatchObject({ passed: true, side: 0 });
+    expect(commit.ev).toMatchObject({ passed: true, side: 0, entry: { d: [6, 5], m: [] } });
     expect(a.match.game.turn).toBe(1);
     expect(a.match.stats[0].passes).toBe(1);
+  });
+});
+
+describe('kapılar kapalı', () => {
+  /** Birinci oyuncunun kırığı var, ikincisinin altı kapısı da kapalı. */
+  const shut = encodeBoard(board({ 25: 1, 13: 14 }, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 3 }));
+
+  function atGate(world: World, options: Parameters<Client['create']>[0] = {}, layout = shut) {
+    const seated = seat(world, options);
+    for (const p of [seated.a, seated.b]) p.send({ t: 'auto', auto: manual });
+    for (let i = 0; i < 2; i++) playTurn(seated.by);
+    world.hub.roomByCode(seated.code)!.arrange({
+      phase: 'roll',
+      turn: 0,
+      turnNo: 2,
+      dice: null,
+      left: [],
+      moves: [],
+      board: layout,
+      start: layout,
+    });
+    return seated;
+  }
+
+  const events = (client: Client) => client.all('g').map((m) => m.ev);
+
+  it('zar atılmadan sıra kendiliğinden rakibe geçer', () => {
+    const world = new World();
+    const { a, b } = atGate(world);
+    const { rolls } = a.match.stats[0];
+    const before = events(a).length;
+    world.advance(600);
+    expect(events(a).slice(before)).toEqual([{ k: 'commit', side: 0, entry: { s: 0, m: [] }, passed: true }]);
+    expect(b.match.game).toMatchObject({ turn: 1, phase: 'roll', turnNo: 3, dice: null });
+    // Atılmayan zar ne sayılır ne de gele yazılır; sıradaki zar rakibindir.
+    expect(a.match.stats[0]).toMatchObject({ rolls, passes: 0 });
+    // Rakip zarını beklemeden atar, bir kapıyı açana kadar sıra hep ona döner.
+    playTurn(() => b);
+    expect(events(b).findLast((ev) => ev.k === 'roll')).toMatchObject({ side: 1 });
+    expect(world.errors).toEqual([]);
+  });
+
+  it('kapı açılınca zar yeniden oyuncunundur', () => {
+    const world = new World();
+    const { a } = atGate(
+      world,
+      {},
+      encodeBoard(board({ 25: 1, 13: 14 }, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 1, 8: 4 })),
+    );
+    world.advance(5000);
+    expect(a.match.game).toMatchObject({ turn: 0, phase: 'roll', turnNo: 2 });
+    a.send({ t: 'roll' });
+    expect(events(a).at(-1)).toMatchObject({ k: 'roll', side: 0 });
+  });
+
+  it('düğmeye yine de basan zar değil, sıra geçirir', () => {
+    const world = new World();
+    const { a } = atGate(world);
+    a.send({ t: 'roll' });
+    expect(events(a).at(-1)).toMatchObject({ k: 'commit', side: 0, entry: { s: 0, m: [] } });
+    expect(a.match.game.turn).toBe(1);
+    // Zamanlanmış geçiş rakibin elini de götürmesin.
+    world.advance(5000);
+    expect(a.match.game).toMatchObject({ turn: 1, phase: 'roll', turnNo: 3 });
+  });
+
+  it('bot da zar atmadan geçer', () => {
+    const world = new World();
+    const a = world.player('Deniz');
+    const code = a.create({}, 'medium');
+    world.advance(3000);
+    while (a.match.game.phase === 'opening') world.advance(500);
+    a.send({ t: 'auto', auto: manual });
+    const flipped = encodeBoard(board({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 3 }, { 25: 1, 13: 14 }));
+    world.hub.roomByCode(code)!.arrange({
+      phase: 'roll',
+      turn: 1,
+      dice: null,
+      left: [],
+      moves: [],
+      board: flipped,
+      start: flipped,
+    });
+    world.advance(1500);
+    expect(events(a).at(-1)).toMatchObject({ k: 'commit', side: 1, entry: { s: 1, m: [] } });
+    expect(a.match.game).toMatchObject({ turn: 0, phase: 'roll' });
+  });
+
+  it('öndeyken kapanan, geçmeden önce katlayabilir', () => {
+    const world = new World();
+    // On dört pulu toplanmış, son pulu kırılmış: rakibin daha on beş pulu var.
+    const ahead = encodeBoard(board({ 25: 1 }, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 5 }));
+    const { a, b } = atGate(world, { target: 5 }, ahead);
+    expect(a.match.autoAt).toBe(world.time + 2500);
+    world.advance(2000);
+    expect(a.match.game).toMatchObject({ turn: 0, phase: 'roll' });
+    a.send({ t: 'double' });
+    b.send({ t: 'answer', take: true });
+    expect(a.match.game).toMatchObject({ cube: 2, cubeOwner: 1, turn: 0 });
+    // Küp artık rakipte: sorulacak bir şey kalmadı, el hemen geçer.
+    expect(a.match.autoAt).toBeNull();
+    world.advance(600);
+    expect(a.match.game).toMatchObject({ turn: 1, phase: 'roll' });
+  });
+
+  it('pes teklifi, el kendiliğinden geçse de cevap bekler', () => {
+    const world = new World();
+    const { a, b } = atGate(world);
+    b.send({ t: 'auto', auto });
+    a.send({ t: 'resign', kind: 'single' });
+    world.advance(10_000);
+    // Sıra karşıya geçti ama onun oto zarı teklifi silip götürmedi.
+    expect(b.match).toMatchObject({
+      resignOffer: { by: 0, kind: 'single' },
+      game: { turn: 1, phase: 'roll' },
+    });
+    b.send({ t: 'resign.answer', accept: false });
+    world.advance(600);
+    expect(events(b).findLast((ev) => ev.k === 'roll')).toMatchObject({ side: 1 });
+    expect(world.errors).toEqual([]);
   });
 });
 

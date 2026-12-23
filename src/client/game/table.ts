@@ -5,6 +5,7 @@ import {
   destinations,
   diceName,
   initialBoard,
+  isShutOut,
   legalMoves,
   type Move,
   mirror,
@@ -115,6 +116,10 @@ export function useBottom(): Side {
   const turned = useTable((s) => s.turned);
   return seat ?? (turned ? 1 : 0);
 }
+
+/** Kapılar kapalı, katlamak da sorulmuyor: el, oyuncunun eline değmeden geçmek üzere. */
+export const isPassing = ({ game, autoAt }: MatchView): boolean =>
+  game.phase === 'roll' && autoAt === null && isShutOut(decodeBoard(game.board), game.turn);
 
 type Turn = Omit<GameState, 'log'>;
 type Queued = { ev: GameEvent; m: MatchView };
@@ -445,7 +450,7 @@ class Table {
         if (this.pending.length > 0) this.resync(m);
         board.clearDice();
         this.set({ selected: null, hint: null, sent: null });
-        if (ev.passed) this.banner('Gele!', 'info', ev.side);
+        if (ev.passed) this.banner(ev.entry.d ? 'Gele!' : 'Kapılar kapalı', 'info', ev.side);
         this.show(m);
         return;
 
@@ -537,7 +542,8 @@ class Table {
     const { game } = shown;
     const mine =
       shown.winner === null &&
-      ((game.phase === 'roll' && game.turn === seat) || (game.phase === 'double' && game.turn !== seat));
+      ((game.phase === 'roll' && game.turn === seat && !isPassing(shown)) ||
+        (game.phase === 'double' && game.turn !== seat));
     const key = mine ? `${shown.id}:${game.no}:${game.turnNo}:${game.phase}` : '';
     if (key && key !== this.turnKey && !room.seats[seat]?.auto.roll) {
       sound.play('turn');

@@ -40,10 +40,12 @@ export interface GameResult {
   reason: EndReason;
 }
 
-/** Oynanmış bir el: tekrar izleme ve hamle listesi bundan kurulur. */
+/**
+ * Oynanmış bir el: tekrar izleme ve hamle listesi bundan kurulur. Ne zarı ne küpü
+ * olan satır, kapılar kapalı olduğu için zar atılmadan geçen eldir.
+ */
 export interface TurnLog {
   s: Side;
-  /** Zar; katlama satırlarında yoktur. */
   d?: Dice;
   /** [nereden, nereye] çiftleri. */
   m?: [number, number][];

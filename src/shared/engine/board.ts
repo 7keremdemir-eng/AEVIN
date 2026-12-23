@@ -95,6 +95,13 @@ export const isBlocked = (board: Board, side: Side, point: number): boolean =>
 export const isBlot = (board: Board, side: Side, point: number): boolean =>
   board[(1 - side) * STRIDE + mirror(point)]! === 1;
 
+/** Kırık pulu var ve rakibin evindeki altı kapı da kapalı: hangi zar gelse giremez. */
+export function isShutOut(board: Board, side: Side): boolean {
+  if (at(board, side, BAR) === 0) return false;
+  for (let die = 1; die <= 6; die++) if (!isBlocked(board, side, BAR - die)) return false;
+  return true;
+}
+
 /** Bir pulu oynatır (yerinde değiştirir). Rakip pul kırıldıysa true döner. */
 export function shift(board: Board, side: Side, from: number, to: number): boolean {
   const base = side * STRIDE;

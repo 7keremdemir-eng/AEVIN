@@ -147,11 +147,12 @@ export class Replayer implements BoardController {
     board.finish();
     board.setPosition(before.board);
     this.store.setState({ turn: turn + 1 });
-    if (entry.c) {
+    if (!entry.d) {
+      board.clearDice();
       board.setCube(before.cube && turnCube(before.cube, entry));
       return;
     }
-    await board.roll([{ side: entry.s, values: [...entry.d!] }]);
+    await board.roll([{ side: entry.s, values: [...entry.d] }]);
     const position = cloneBoard(before.board);
     for (const [from, to] of entry.m ?? []) {
       if (run !== this.run) return;

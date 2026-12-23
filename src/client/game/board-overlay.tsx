@@ -1,6 +1,6 @@
 import { Undo2 } from 'lucide-react';
 import { type CSSProperties, useMemo } from 'react';
-import { at, decodeBoard, legalMoves, OFF, other, type Side } from '../../shared/engine';
+import { at, decodeBoard, isShutOut, legalMoves, OFF, other, type Side } from '../../shared/engine';
 import { canDouble, isBearingOff, kindValue } from '../../shared/game';
 import type { MatchView, RoomView } from '../../shared/protocol';
 import { serverNow } from '../client';
@@ -35,6 +35,9 @@ interface ActionProps {
   shown: MatchView;
 }
 
+/** Zar ve katlama düğmelerinin birbirine değmeden yan yana durduğu en kısa aralık (px). */
+const ROOMY = 130;
+
 function RollActions({ seat, room, shown }: ActionProps) {
   const anchors = useAnchors((s) => s.anchors);
   const sent = useTable((s) => s.sent);
@@ -42,12 +45,19 @@ function RollActions({ seat, room, shown }: ActionProps) {
   const { game, score, target } = shown;
   const mayDouble = canDouble(game, seat, room.options.rules, score, target);
   const { auto } = room.seats[seat]!;
-  // Zarı sunucu hemen atacaksa düğme bir an görünüp kaybolmasın.
-  const automatic = auto.roll || (auto.bearOff && isBearingOff(decodeBoard(game.board), seat));
+  const board = decodeBoard(game.board);
+  const shutOut = isShutOut(board, seat);
+  // Sunucu kendisi hemen ilerletecekse düğme bir an görünüp kaybolmasın.
+  const automatic = shutOut || auto.roll || (auto.bearOff && isBearingOff(board, seat));
   if (!anchors || (automatic && autoAt === null)) return null;
+  // Tahta küçükse iki yarısına sığmazlar; o zaman yana doğru açılırlar.
+  const mine = anchors.dice[seat];
+  const across = anchors.dice[other(seat)];
+  const gap = mine.x - across.x;
+  const push = mayDouble ? (Math.sign(gap) * Math.max(0, ROOMY - Math.abs(gap))) / 2 : 0;
   return (
     <>
-      <div className="board-actions" style={place(anchors.dice[seat])}>
+      <div className="board-actions" style={place({ x: mine.x + push, y: mine.y })}>
         <button
           key={autoAt}
           type="button"
@@ -56,12 +66,12 @@ function RollActions({ seat, room, shown }: ActionProps) {
           onClick={() => table.roll()}
           {...countdown(autoAt)}
         >
-          Zar at
+          {shutOut ? 'Pas geç' : 'Zar at'}
         </button>
       </div>
       {/* Yanlışlıkla basılmasın diye zar düğmesinin yanında değil, tahtanın öbür yarısında durur. */}
       {mayDouble && (
-        <div className="board-actions" style={place(anchors.dice[other(seat)])}>
+        <div className="board-actions" style={place({ x: across.x - push, y: across.y })}>
           <button
             type="button"
             className="double-button"
@@ -121,10 +131,11 @@ export function BoardBanner() {
   const anchors = useAnchors((s) => s.anchors);
   if (!banner || !anchors) return null;
   const { board, dice, unit } = anchors;
+  // Oyuncunun duyurusu, aynı yerde duran düğmenin üstünü örtmeyecek kadar yukarıda çıkar.
   const spot =
     banner.side === null
       ? { x: (board.left + board.right) / 2, y: (board.top + board.bottom) / 2 }
-      : { x: dice[banner.side].x, y: dice[banner.side].y - unit * 1.75 };
+      : { x: dice[banner.side].x, y: dice[banner.side].y - Math.max(48, unit * 1.75) };
   return (
     <output key={banner.id} className="banner" data-tone={banner.tone} style={place(spot)}>
       {banner.text}

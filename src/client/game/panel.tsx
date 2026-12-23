@@ -218,7 +218,7 @@ export const LogLine = memo(function LogLine({ entry, no }: { entry: TurnLog; no
           </span>
         </>
       ) : (
-        <span className="log-moves">{CUBE_TEXT[entry.c ?? 'double']}</span>
+        <span className="log-moves">{entry.c ? CUBE_TEXT[entry.c] : 'kapılar kapalı'}</span>
       )}
     </>
   );
