@@ -1,15 +1,32 @@
 import { type FormEvent, useState } from 'react';
 import { create } from 'zustand';
 import { AVATARS, type AvatarId, NAME_MAX, NAME_MIN } from '../../shared/social';
-import { linkDevice, register } from '../client';
+import { linkDevice, register, savedToken } from '../client';
 import { messageOf, useApp } from '../state/app';
 import { Avatar, Button, Dialog } from './kit';
 
 const useGate = create<{ settle: ((ok: boolean) => void) | null }>(() => ({ settle: null }));
 
+/** Sunucu karşılayınca biter; bizi tanıyıp tanımadığı ancak o zaman belli olur. */
+function greeting(): Promise<void> {
+  return new Promise((resolve) => {
+    if (useApp.getState().greeted) {
+      resolve();
+      return;
+    }
+    const stop = useApp.subscribe(({ greeted }) => {
+      if (!greeted) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
 /** Takma adı olmayan ziyaretçiye önce ad sorar; vazgeçerse `false` döner. */
-export function ensureMe(): Promise<boolean> {
-  if (useApp.getState().me) return Promise.resolve(true);
+export async function ensureMe(): Promise<boolean> {
+  // Anahtarı olan zaten bir ad seçmiştir: bağlanmadan bastıysa yeniden sorma, bekle.
+  if (savedToken()) await greeting();
+  if (useApp.getState().me) return true;
   return new Promise((resolve) => {
     useGate.getState().settle?.(false);
     useGate.setState({ settle: resolve });

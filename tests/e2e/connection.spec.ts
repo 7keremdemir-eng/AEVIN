@@ -1,5 +1,5 @@
 import { expect, test, type WebSocketRoute } from '@playwright/test';
-import { playUntil, seatTwo } from './player';
+import { Player, playUntil, seatTwo } from './player';
 
 test('sekmeyi kapatan oyuncu geri dönünce maç kaldığı yerden sürer', async ({ browser }) => {
   const { a, b, link } = await seatTwo(browser, { target: '3', second: { viewport: 'phone' } });
@@ -50,4 +50,19 @@ test('ağ koparsa uyarı çıkar, kendiliğinden bağlanıp aradaki hamleleri al
   await b.playTurn(1);
   await a.until((now) => now.turnNo > played.turnNo);
   expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('sayfa daha bağlanmadan oda kuran eski oyuncuya yeniden ad sorulmaz', async ({ browser }) => {
+  const a = await Player.open(browser, 'Kerem');
+  await a.enterLobby();
+  await a.page.close();
+  await a.reopen('./', (page) =>
+    page.routeWebSocket(/\/ws/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      route.connectToServer();
+    }),
+  );
+  await a.createRoom();
+  await expect(a.page.getByRole('region', { name: a.name })).toBeVisible();
+  expect(a.errors).toEqual([]);
 });
