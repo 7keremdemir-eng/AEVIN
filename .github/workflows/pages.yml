@@ -26,6 +26,15 @@ jobs:
       - run: npm run check
       - name: Aktarıcılar ayakta mı?
         run: npx tsx tools/relays.ts
+      - name: Yedek adayları
+        continue-on-error: true
+        run: >-
+          npx tsx tools/relays.ts
+          wss://test.mosquitto.org:8081/mqtt
+          wss://public:public@public.cloud.shiftr.io
+          wss://mqtt.eclipseprojects.io:443/mqtt
+          wss://mqtt-dashboard.com:8884/mqtt
+          wss://broker.emqx.io:8084/mqtt
 
   e2e:
     name: Tarayıcı testleri ${{ matrix.shard }}/3

@@ -72,7 +72,11 @@ export class Mqtt {
   private heard = Date.now();
 
   constructor(private readonly options: MqttOptions) {
-    this.socket = new WebSocket(options.url, 'mqtt');
+    // Tarayıcı, içinde kullanıcı adı olan adresi kabul etmez; o bilgi CONNECT paketinde gider.
+    const address = new URL(options.url);
+    address.username = '';
+    address.password = '';
+    this.socket = new WebSocket(address, 'mqtt');
     this.socket.binaryType = 'arraybuffer';
     this.socket.onopen = () => this.write(this.hello());
     this.socket.onmessage = ({ data }) => this.receive(new Uint8Array(data as ArrayBuffer));
@@ -116,10 +120,13 @@ export class Mqtt {
 
   private hello(): Bytes {
     const { clientId, will } = this.options;
+    const { username, password } = new URL(this.options.url);
     const version = [...field('MQTT'), 4];
     const cleanSessionWithWill = 0x06;
-    const head = Uint8Array.from([...version, cleanSessionWithWill, 0, KEEP_ALIVE]);
-    return packet(CONNECT, head, field(clientId), field(will.topic), field(will.payload));
+    const withLogin = username ? 0xc0 : 0;
+    const head = Uint8Array.from([...version, cleanSessionWithWill | withLogin, 0, KEEP_ALIVE]);
+    const login = username ? [field(username), field(password)] : [];
+    return packet(CONNECT, head, field(clientId), field(will.topic), field(will.payload), ...login);
   }
 
   private stayAlive(): void {

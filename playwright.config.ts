@@ -11,9 +11,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : 3,
-  timeout: 75_000,
-  expect: { timeout: 10_000 },
+  // GitHub'ın makinesi yavaş: üç tarayıcıyı birden taşıyan testlere daha çok süre tanı.
+  workers: process.env.CI ? 1 : 3,
+  timeout: process.env.CI ? 180_000 : 75_000,
+  expect: { timeout: process.env.CI ? 25_000 : 10_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   projects: [
     { name: 'sunucu', testIgnore: 'salon.spec.ts', use: { baseURL } },
@@ -21,7 +22,7 @@ export default defineConfig({
   ],
   use: {
     locale: 'tr-TR',
-    actionTimeout: 8000,
+    actionTimeout: process.env.CI ? 25_000 : 8000,
     trace: 'on-first-retry',
     launchOptions: {
       // Ekran kartı olmayan makinede de 3B sahne açılsın.

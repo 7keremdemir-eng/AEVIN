@@ -2,7 +2,8 @@
  * Pages sürümünün kullandığı herkese açık aktarıcıları gerçek ağda yoklar:
  * bağlanma, iki yönlü gecikme, 30 KB'lık mesaj, saklanan kayıt ve vasiyet.
  *
- *   npx tsx tools/relays.ts
+ *   npx tsx tools/relays.ts            uygulamanın kullandıkları
+ *   npx tsx tools/relays.ts wss://…    denenecek başka bir aktarıcı
  */
 import { randomUUID } from 'node:crypto';
 import { PUBLIC_RELAYS, Relay } from '../src/client/salon/relay';
@@ -72,12 +73,21 @@ async function check(url: string): Promise<string> {
   }
   trips.sort((x, y) => x - y);
 
-  // Peş peşe yirmi mesaj sırasıyla ve eksiksiz gelmeli.
-  for (let i = 0; i < 20; i++) a.relay.send('salon', { seri: i });
-  await b.receive((data) => (data as { seri?: number }).seri === 19, 'seri');
-  const order = b.got.flatMap(({ data }) => (data as { seri?: number }).seri ?? []);
-  if (order.join() !== Array.from({ length: 20 }, (_, i) => i).join())
-    throw new Error(`sıra bozuk: ${order}`);
+  // Peş peşe yirmi mesaj sırasıyla ve eksiksiz gelmeli; gelmiyorsa saniyede beşi dene.
+  const series = async (label: string, wait: number): Promise<number[]> => {
+    for (let i = 0; i < 20; i++) {
+      a.relay.send('salon', { [label]: i });
+      if (wait > 0) await pause(wait);
+    }
+    await pause(1500);
+    return b.got.flatMap(({ data }) => (data as Record<string, number>)[label] ?? []);
+  };
+  const all = Array.from({ length: 20 }, (_, i) => i).join();
+  const burst = await series('hizli', 0);
+  if (burst.join() !== all) {
+    const slow = await series('yavas', 200);
+    throw new Error(`peş peşe 20 mesajdan gelenler [${burst}], saniyede beş yollanınca [${slow}]`);
+  }
 
   const noise = Array.from({ length: 40_000 }, () => Math.random().toString(36)[2]).join('');
   a.relay.send('defter', { noise }, true);
@@ -110,9 +120,10 @@ async function check(url: string): Promise<string> {
   ].join(' · ');
 }
 
+const urls = process.argv.length > 2 ? process.argv.slice(2) : PUBLIC_RELAYS;
 let working = 0;
 await Promise.all(
-  PUBLIC_RELAYS.map(async (url) => {
+  urls.map(async (url) => {
     try {
       const report = await check(url);
       working++;
@@ -122,5 +133,5 @@ await Promise.all(
     }
   }),
 );
-console.log(`${PUBLIC_RELAYS.length} aktarıcının ${working} tanesi çalışıyor.`);
+console.log(`${urls.length} aktarıcının ${working} tanesi çalışıyor.`);
 process.exit(working > 0 ? 0 : 1);
