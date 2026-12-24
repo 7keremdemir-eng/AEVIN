@@ -414,11 +414,16 @@ class Table {
         return;
       }
 
-      case 'turn':
+      case 'turn': {
         this.show(m);
-        if (m.game.dice) board.showDice(throwsOf(m));
-        else board.clearDice();
+        const { dice } = m.game;
+        if (dice) {
+          // Açılış zarları oynanacak: onlar da öteki zarlar gibi adıyla okunur.
+          board.showDice(throwsOf(m));
+          announce(diceName(dice));
+        } else board.clearDice();
         return;
+      }
 
       case 'roll': {
         this.pending = [];
