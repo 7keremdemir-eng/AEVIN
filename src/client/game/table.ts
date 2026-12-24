@@ -6,13 +6,21 @@ import {
   diceName,
   initialBoard,
   isShutOut,
-  legalMoves,
   type Move,
   mirror,
   OFF,
   type Side,
 } from '../../shared/engine';
-import { canDouble, type GameState, playMove, type TurnLog, undoMove, type WinKind } from '../../shared/game';
+import {
+  canDouble,
+  currentMoves,
+  type GameState,
+  playMove,
+  type TurnLog,
+  trailOf,
+  undoMove,
+  type WinKind,
+} from '../../shared/game';
 import { hasCube } from '../../shared/options';
 import type {
   AutoPrefs,
@@ -569,13 +577,14 @@ class Table {
 
   private legal(): Move[] {
     const game = this.playable();
-    return game ? legalMoves(decodeBoard(game.board), game.turn, game.left, game.frozen, this.rules) : [];
+    return game ? currentMoves(game, this.rules) : [];
   }
 
   private targets(from: number): Map<number, Move[]> {
     const game = this.playable();
     if (!game) return new Map();
-    return destinations(decodeBoard(game.board), game.turn, game.left, from, game.frozen, this.rules);
+    const { rules } = this;
+    return destinations(decodeBoard(game.board), game.turn, game.left, from, trailOf(game, rules), rules);
   }
 
   private refreshHints(): void {
@@ -689,12 +698,11 @@ class Table {
     const { shown } = this.state;
     const { seat } = this;
     if (!shown || seat === null || !this.playable()) return;
-    const { rules } = this;
     const game: Turn = { ...shown.game };
-    const move = undoMove(game, rules);
+    const move = undoMove(game);
     if (!move) return;
     const cid = this.nextCid++;
-    this.pending.push({ cid, apply: (g) => undoMove(g, rules) !== null });
+    this.pending.push({ cid, apply: (g) => undoMove(g) !== null });
     this.link.notify({ t: 'undo', cid });
     this.set({ shown: { ...shown, game }, selected: null, hint: null });
     this.board?.markDice(usedDice(game));

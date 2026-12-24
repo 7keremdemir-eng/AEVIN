@@ -25,6 +25,7 @@ import {
   playMove,
   setDice,
   type TurnLog,
+  trailOf,
   undoMove,
   type WinKind,
   winKind,
@@ -696,7 +697,7 @@ export class Room {
 
   undo(userId: string, cid: number): boolean {
     const { match, side } = this.requireTurn(userId, 'move');
-    const move = undoMove(match.game, this.state.options.rules);
+    const move = undoMove(match.game);
     if (!move) return false;
     this.manual = true;
     this.script = null;
@@ -1027,13 +1028,13 @@ export class Room {
     const { rules } = this.state.options;
     const board = decodeBoard(game.board);
     const choose = (level: BotLevel) =>
-      choosePlay(board, game.turn, game.left, { ...this.judge(level), frozen: game.frozen });
+      choosePlay(board, game.turn, game.left, { ...this.judge(level), trail: trailOf(game, rules) });
     if (bot) return choose(bot);
     if (this.takeover) return choose('medium');
     if (this.manual) return null;
     if (collecting) return choose('hard');
     if (this.state.seats[game.turn]!.auto.forced && game.moves.length === 0) {
-      const plays = allPlays(board, game.turn, game.left, game.frozen, rules);
+      const plays = allPlays(board, game.turn, game.left, [], rules);
       if (plays.length === 1) return plays[0]!.moves;
     }
     return null;
@@ -1110,10 +1111,11 @@ export class Room {
     if (!this.state.seats[other(side)]?.user.bot)
       throw new RoomError('İpucu yalnızca bota karşı oynarken kullanılabilir.');
     const { game } = match;
+    const { rules } = this.state.options;
     return choosePlay(decodeBoard(game.board), side, game.left, {
       level: 'hard',
-      rules: this.state.options.rules,
-      frozen: game.frozen,
+      rules,
+      trail: trailOf(game, rules),
     });
   }
 

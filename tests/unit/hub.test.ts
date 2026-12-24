@@ -6,10 +6,10 @@ import {
   diceAt,
   encodeBoard,
   isValidBoard,
-  legalMoves,
   other,
   type Side,
 } from '../../src/shared/engine';
+import { currentMoves } from '../../src/shared/game';
 import { RULESETS } from '../../src/shared/options';
 import type { LeaderRow, Profile, Replay } from '../../src/shared/protocol';
 import { board } from './helpers';
@@ -38,7 +38,7 @@ function playTurn(by: (s: Side) => Client) {
   for (let i = 0; i < 4; i++) {
     const g = player.match.game;
     if (g.phase !== 'move') return;
-    const [move] = legalMoves(decodeBoard(g.board), g.turn, g.left, g.frozen, RULESETS.turkish);
+    const [move] = currentMoves(g, RULESETS.turkish);
     if (!move) break;
     player.send({ t: 'move', from: move.from, die: move.die, cid: i });
   }
@@ -200,13 +200,44 @@ describe('oyun akışı', () => {
     const { board: start, left } = player.match.game;
     player.send({ t: 'commit' });
     expect(player.last('toast')!.text).toMatch(/Oynanacak zarın var/);
-    const g = player.match.game;
-    const [move] = legalMoves(decodeBoard(g.board), g.turn, g.left, 0, RULESETS.turkish);
+    const [move] = currentMoves(player.match.game, RULESETS.turkish);
     player.send({ t: 'move', from: move!.from, die: move!.die, cid: 1 });
     expect(player.match.game.board).not.toBe(start);
     player.send({ t: 'undo', cid: 2 });
     expect(player.match.game.board).toBe(start);
     expect(player.match.game.left).toEqual(left);
+  });
+
+  it('evinde vuran pul ikinciyi de kırar, ama kendi kapısına kaçmasına sunucu izin vermez', () => {
+    const world = new World();
+    const { a, b, by, code } = seat(world);
+    for (const p of [a, b]) p.send({ t: 'auto', auto: manual });
+    const side = a.match.game.turn;
+    const player = by(side);
+    const play = (mine: Record<number, number>, theirs: Record<number, number>) => {
+      const start = encodeBoard(side === 0 ? board(mine, theirs) : board(theirs, mine));
+      world.hub.roomByCode(code)!.arrange({
+        phase: 'move',
+        dice: [3, 2],
+        left: [3, 2],
+        moves: [],
+        start,
+        board: start,
+      });
+      player.send({ t: 'move', from: 6, die: 3, cid: 1 });
+      player.send({ t: 'move', from: 3, die: 2, cid: 2 });
+      return player.match.game;
+    };
+    // 6. kapıdan 3-2 ile 3. ve 1. hanedeki açık pullar art arda kırılır.
+    const both = play({ 6: 5, 13: 5 }, { 22: 1, 24: 1, 6: 5 });
+    expect(both.moves.map((m) => m.hit)).toEqual([true, true]);
+    expect(both.left).toEqual([]);
+    // 1. hanede kendi kapısı varsa vuran pul 3. hanede kalır; 2 başka pulla oynanır.
+    const stay = play({ 6: 5, 13: 5, 1: 2 }, { 22: 1, 6: 5 });
+    expect(stay.moves.map((m) => m.hit)).toEqual([true]);
+    expect(stay.left).toEqual([2]);
+    player.send({ t: 'move', from: 13, die: 2, cid: 3 });
+    expect(player.match.game.left).toEqual([]);
   });
 
   it('mars 2 puan yazar, maç hedefe ulaşınca biter ve puanlar işlenir', () => {

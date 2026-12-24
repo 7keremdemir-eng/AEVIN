@@ -3,16 +3,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { frameCamera } from '../../src/client/board/camera';
 import { CHECKER, makeLayout, pointX } from '../../src/client/board/layout';
 import type { Settings } from '../../src/client/state/settings';
-import {
-  at,
-  BAR,
-  decodeBoard,
-  isShutOut,
-  legalMoves,
-  type Move,
-  OFF,
-  type Side,
-} from '../../src/shared/engine';
+import { at, BAR, decodeBoard, isShutOut, type Move, OFF, type Side } from '../../src/shared/engine';
+import { currentMoves } from '../../src/shared/game';
 import { type RoomRules, RULESETS } from '../../src/shared/options';
 
 export const VIEWPORTS = {
@@ -29,10 +21,12 @@ export interface Probe {
   turn: Side;
   turnNo: number;
   no: number;
+  /** Elin başındaki tahta ve o elde oynananlar. */
+  start: string;
+  moves: Move[];
   board: string;
   dice: [number, number] | null;
   left: number[];
-  frozen: number;
   score: [number, number];
   winner: Side | null;
   rolling: boolean;
@@ -220,7 +214,7 @@ export class Player {
   }
 
   static legal(probe: Probe, rules: RoomRules = RULESETS.turkish): Move[] {
-    return legalMoves(decodeBoard(probe.board), probe.turn, probe.left, probe.frozen, rules);
+    return currentMoves(probe, rules);
   }
 
   /** Bir hamleyi parmağıyla oynar: gerekiyorsa önce pulu seçer. */

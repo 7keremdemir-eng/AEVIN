@@ -12,6 +12,7 @@ import {
   type Play,
   pipCount,
   type Side,
+  type Trail,
 } from '../shared/engine';
 import { bearoffRolls } from './bearoff';
 import { equity, evaluate } from './net';
@@ -50,7 +51,7 @@ function searchValue(board: Board, side: Side, rules: MoveRules): number {
     for (let b = 1; b <= a; b++) {
       const left = a === b ? [a, a, a, a] : [a, b];
       let best = Number.NEGATIVE_INFINITY;
-      for (const reply of allPlays(board, foe, left, 0, rules)) {
+      for (const reply of allPlays(board, foe, left, [], rules)) {
         const v = valueAfter(reply.board, foe);
         if (v > best) best = v;
       }
@@ -87,7 +88,8 @@ function fastest(plays: Play[], side: Side): Play {
 export interface ChooseOptions {
   level: BotLevel;
   rules: MoveRules;
-  frozen?: number;
+  /** Elin başı değilse, bu elde vuran pulların izi. */
+  trail?: Trail;
   random?: () => number;
 }
 
@@ -96,9 +98,9 @@ export function choosePlay(
   board: Board,
   side: Side,
   left: readonly number[],
-  { level, rules, frozen = 0, random = Math.random }: ChooseOptions,
+  { level, rules, trail = [], random = Math.random }: ChooseOptions,
 ): Move[] {
-  const plays = allPlays(board, side, left, frozen, rules);
+  const plays = allPlays(board, side, left, trail, rules);
   if (plays.length <= 1) return plays[0]?.moves ?? [];
   if (!hasContact(board)) return fastest(plays, side).moves;
 

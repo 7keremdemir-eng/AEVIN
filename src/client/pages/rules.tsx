@@ -113,7 +113,10 @@ export default function RulesPage() {
               <tbody>
                 <tr>
                   <th scope="row">Vur kaç</th>
-                  <td>Kendi evinde pul kıran, aynı elde o pulla kaçamaz.</td>
+                  <td>
+                    Kendi evinde kıran pul, aynı elde kendi pullarının üstüne kaçamaz. Açıkta kaldıkça
+                    ilerler, bir pul daha kırabilir.
+                  </td>
                   <td>Serbest.</td>
                 </tr>
                 <tr>

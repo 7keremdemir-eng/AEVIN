@@ -282,9 +282,22 @@ function useProbe(): string | undefined {
   const shown = useTable((s) => s.shown);
   const rolling = useTable((s) => s.rolling);
   if (!shown) return;
-  const { phase, turn, turnNo, no, board, dice, left, frozen } = shown.game;
+  const { phase, turn, turnNo, no, start, board, dice, left, moves } = shown.game;
   const { score, winner } = shown;
-  return JSON.stringify({ phase, turn, turnNo, no, board, dice, left, frozen, score, winner, rolling });
+  return JSON.stringify({
+    phase,
+    turn,
+    turnNo,
+    no,
+    start,
+    board,
+    dice,
+    left,
+    moves,
+    score,
+    winner,
+    rolling,
+  });
 }
 
 const toggleFullscreen = () => {

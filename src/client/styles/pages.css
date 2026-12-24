@@ -303,6 +303,26 @@
     width: 9em;
     font-weight: 620;
   }
+
+  /* Telefonda üç sütun sığmaz: kuralın adı, iki karşılığının üstünde kendi satırında durur. */
+  @media (max-width: 600px) {
+    min-width: 0;
+
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    thead td {
+      display: none;
+    }
+
+    tbody th {
+      grid-column: 1 / -1;
+      width: auto;
+      padding-bottom: 0;
+    }
+  }
 }
 
 .dice-names {

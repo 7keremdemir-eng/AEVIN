@@ -21,7 +21,11 @@ const RULE_TEXT: Record<'turkish' | 'international' | 'custom', string> = {
 };
 
 const RULE_SWITCHES: { key: keyof RoomRules; label: string; hint: string }[] = [
-  { key: 'noHitAndRun', label: 'Vur kaç yasak', hint: 'Kendi evinde pul kıran, aynı elde o pulla kaçamaz.' },
+  {
+    key: 'noHitAndRun',
+    label: 'Vur kaç yasak',
+    hint: 'Kendi evinde kıran pul, aynı elde kendi pullarının üstüne kaçamaz.',
+  },
   { key: 'tripleGame', label: 'Katmerli mars', hint: 'Rakibin pulu evinde ya da kırıkta kaldıysa 3 puan.' },
   {
     key: 'playOpeningDice',

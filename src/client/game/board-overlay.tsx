@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react';
 import { type CSSProperties, useMemo } from 'react';
-import { at, decodeBoard, isShutOut, legalMoves, OFF, other, type Side } from '../../shared/engine';
-import { canDouble, isBearingOff, kindValue } from '../../shared/game';
+import { at, decodeBoard, isShutOut, OFF, other, type Side } from '../../shared/engine';
+import { canDouble, currentMoves, isBearingOff, kindValue } from '../../shared/game';
 import type { MatchView, RoomView } from '../../shared/protocol';
 import { serverNow } from '../client';
 import { Button } from '../ui/kit';
@@ -97,7 +97,7 @@ function MoveActions({ seat, room, shown }: ActionProps) {
   const { done, won } = useMemo(() => {
     const board = decodeBoard(game.board);
     return {
-      done: legalMoves(board, game.turn, game.left, game.frozen, rules).length === 0,
+      done: currentMoves(game, rules).length === 0,
       won: at(board, game.turn, OFF) === 15,
     };
   }, [game, rules]);

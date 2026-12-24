@@ -7,17 +7,18 @@ import {
   decodeBoard,
   diceToLeft,
   encodeBoard,
+  follow,
   hasContact,
   INITIAL_BOARD,
   isAllHome,
   legalMoves,
   type Move,
-  nextFrozen,
   OFF,
   other,
   removeDie,
   type Side,
   shift,
+  type Trail,
 } from './engine';
 import type { RoomRules } from './options';
 
@@ -58,13 +59,12 @@ export interface GameState {
   phase: Phase;
   turn: Side;
   turnNo: number;
-  /** Elin başındaki tahta; geri alma buradan yeniden oynatılarak yapılır. */
+  /** Elin başındaki tahta; geri alma ve vur-kaç denetimi hamleleri buradan yeniden oynatır. */
   start: string;
   board: string;
   dice: Dice | null;
   left: number[];
   moves: Move[];
-  frozen: number;
   cube: number;
   cubeOwner: Side | null;
   crawford: boolean;
@@ -85,7 +85,6 @@ export function createGame(no: number, crawford: boolean): GameState {
     dice: null,
     left: [],
     moves: [],
-    frozen: 0,
     cube: 1,
     cubeOwner: null,
     crawford,
@@ -102,7 +101,6 @@ export function beginTurn(game: GameState, side: Side): void {
   game.dice = null;
   game.left = [];
   game.moves = [];
-  game.frozen = 0;
 }
 
 export function setDice(game: GameState, dice: Dice): void {
@@ -110,52 +108,53 @@ export function setDice(game: GameState, dice: Dice): void {
   game.dice = dice;
   game.left = diceToLeft(dice);
   game.moves = [];
-  game.frozen = 0;
   game.start = game.board;
 }
 
-type TurnView = Pick<GameState, 'board' | 'turn' | 'left' | 'frozen' | 'phase'>;
+type Played = Pick<GameState, 'start' | 'turn' | 'moves'>;
+export type TurnView = Played & Pick<GameState, 'board' | 'left' | 'phase'>;
+
+/** Bu elde kendi evinde vuran pulların izi. */
+export function trailOf({ start, turn, moves }: Played, rules: RoomRules): Trail {
+  const board = decodeBoard(start);
+  let trail: Trail = [];
+  for (const move of moves) {
+    shift(board, turn, move.from, move.to);
+    trail = follow(trail, board, turn, move, rules);
+  }
+  return trail;
+}
 
 export const currentMoves = (game: TurnView, rules: RoomRules): Move[] =>
-  game.phase === 'move' ? legalMoves(decodeBoard(game.board), game.turn, game.left, game.frozen, rules) : [];
+  game.phase === 'move'
+    ? legalMoves(decodeBoard(game.board), game.turn, game.left, trailOf(game, rules), rules)
+    : [];
 
 /** Tek pul oynatır. Hamle kurallara uymuyorsa `null` döner ve hiçbir şey değişmez. */
-export function playMove(
-  game: Pick<GameState, 'board' | 'turn' | 'left' | 'frozen' | 'phase' | 'moves'>,
-  from: number,
-  die: number,
-  rules: RoomRules,
-): Move | null {
+export function playMove(game: TurnView, from: number, die: number, rules: RoomRules): Move | null {
   const move = currentMoves(game, rules).find((m) => m.from === from && m.die === die);
   if (!move) return null;
   const board = decodeBoard(game.board);
   shift(board, game.turn, move.from, move.to);
   game.board = encodeBoard(board);
   game.left = removeDie(game.left, move.die);
-  game.frozen = nextFrozen(game.frozen, move, rules);
   game.moves = [...game.moves, move];
   return move;
 }
 
 /** Eldeki son hamleyi geri alır; elin başından yeniden oynatarak durumu kurar. */
-export function undoMove(
-  game: Pick<GameState, 'board' | 'start' | 'turn' | 'left' | 'frozen' | 'phase' | 'moves' | 'dice'>,
-  rules: RoomRules,
-): Move | null {
+export function undoMove(game: TurnView & Pick<GameState, 'dice'>): Move | null {
   if (game.phase !== 'move' || game.moves.length === 0 || !game.dice) return null;
   const last = game.moves[game.moves.length - 1]!;
   const replay = game.moves.slice(0, -1);
   const board = decodeBoard(game.start);
   let left = diceToLeft(game.dice);
-  let frozen = 0;
   for (const move of replay) {
     shift(board, game.turn, move.from, move.to);
     left = removeDie(left, move.die);
-    frozen = nextFrozen(frozen, move, rules);
   }
   game.board = encodeBoard(board);
   game.left = left;
-  game.frozen = frozen;
   game.moves = replay;
   return last;
 }

@@ -7,7 +7,7 @@ import type { PrankId, ReactionId } from './social';
 export type { ClientMessage, ClientNotice, ClientRequest } from '../server/core/messages';
 
 /** Uyumsuz istemciler (eski sekme) sayfayı yenilemeye yönlendirilir. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export interface AutoPrefs {
   /** Sıra gelince zarı kendiliğinden at. */

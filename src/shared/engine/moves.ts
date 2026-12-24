@@ -9,8 +9,9 @@ export interface Move {
 
 export interface MoveRules {
   /**
-   * Türk usulü "vur-kaç yasağı": oyuncu kendi evinde (1-6) vurduğu pulu aynı
-   * elde oynatmaya devam edemez.
+   * Türk usulü "vur-kaç yasağı": kendi evinde (1-6) vuran pul aynı elde kendi
+   * pulunun ya da kapısının üstüne kaçamaz, toplanamaz da. Açıkta kaldıkça
+   * ilerleyebilir, yolda bir pul daha vurabilir; vurduğu yerde üstü kapatılabilir.
    */
   noHitAndRun: boolean;
 }
@@ -18,19 +19,48 @@ export interface MoveRules {
 export const DEFAULT_MOVE_RULES: MoveRules = { noHitAndRun: false };
 
 /**
- * `frozen`: bu elde kendi evimizde vurduğumuz hanelerin bit maskesi. Vuran pul
- * yerinde kalmak zorunda olduğundan o hanede en az bir pul bırakılmalıdır.
+ * Bu elde kendi evimizde vuran pulların izi: her vuran için, durabileceği haneleri
+ * gösteren bir bit maskesi. `1 << p` vurduğu hanede kaldığını, `MOVED << p` vurduktan
+ * sonra oraya yürüdüğünü söyler. Üst üste gelen pullardan hangisinin yürüdüğü ayırt
+ * edilemediğinden birden çok yer işaretli olabilir; birinin kurala uyması yeter.
  */
-const isFrozen = (board: Board, side: Side, point: number, frozen: number): boolean =>
-  ((frozen >> point) & 1) === 1 && at(board, side, point) <= 1;
+export type Trail = readonly number[];
+const MOVED = 1 << 8;
 
-export function nextFrozen(frozen: number, move: Move, rules: MoveRules): number {
-  if (!rules.noHitAndRun || !move.hit || move.to < 1 || move.to > 6) return frozen;
-  return frozen | (1 << move.to);
+/** Hamleden sonraki iz; `board` hamlenin oynanmış hâlidir. */
+export function follow(
+  trail: Trail,
+  board: Board,
+  side: Side,
+  { from, to, hit }: Move,
+  rules: MoveRules,
+): Trail {
+  const hitAtHome = hit && to <= 6;
+  if (!rules.noHitAndRun || (trail.length === 0 && !hitAtHome)) return trail;
+  const here = from <= 6 ? (1 | MOVED) << from : 0;
+  const next: number[] = [];
+  for (const places of trail) {
+    if ((places & here) === 0) next.push(places);
+    // Yürürken yeniden vuran pul için yalnızca son vuruşu önemlidir.
+    else if (!hit)
+      next.push((at(board, side, from) > 0 ? places : places & ~here) | (to === OFF ? 0 : MOVED << to));
+  }
+  if (hitAtHome) next.push(1 << to);
+  return next;
 }
 
-/** Tek bir zarla, bütünlüğe (iki zarı da oynama zorunluluğu) bakmadan oynanabilecek hamleler. */
-export function singleMoves(board: Board, side: Side, die: number, frozen = 0): Move[] {
+/** El bu tahtayla bitebilir mi? Vuran her pul ya vurduğu hanede ya da tek başına durmalı. */
+const isSettled = (board: Board, side: Side, trail: Trail): boolean =>
+  trail.every((places) => {
+    for (let p = 1; p <= 6; p++) {
+      const count = at(board, side, p);
+      if ((places & (1 << p) && count > 0) || (places & (MOVED << p) && count === 1)) return true;
+    }
+    return false;
+  });
+
+/** Tek bir zarla oynanabilen hamleler; elin bütününe (zar zorunluluğu, vur-kaç) bakmaz. */
+export function singleMoves(board: Board, side: Side, die: number): Move[] {
   const moves: Move[] = [];
   if (at(board, side, BAR) > 0) {
     const to = BAR - die;
@@ -39,7 +69,7 @@ export function singleMoves(board: Board, side: Side, die: number, frozen = 0): 
   }
   const back = rearmost(board, side);
   for (let from = back; from >= 1; from--) {
-    if (at(board, side, from) === 0 || isFrozen(board, side, from, frozen)) continue;
+    if (at(board, side, from) === 0) continue;
     const to = from - die;
     if (to >= 1) {
       if (!isBlocked(board, side, to)) moves.push({ from, to, die, hit: isBlot(board, side, to) });
@@ -50,25 +80,32 @@ export function singleMoves(board: Board, side: Side, die: number, frozen = 0): 
   return moves;
 }
 
-/** Aynı zardan `count` tane varken en fazla kaç tanesi oynanabilir? */
-function maxDoubles(
+/** Hamleyi dener ve onunla birlikte en çok kaç zar oynanabileceğini söyler; tahtayı eski hâline getirir. */
+function reach(
   board: Board,
   side: Side,
-  die: number,
-  count: number,
-  frozen: number,
+  move: Move,
+  left: readonly number[],
+  trail: Trail,
   rules: MoveRules,
 ): number {
-  if (count === 0) return 0;
-  let best = 0;
-  for (const move of singleMoves(board, side, die, frozen)) {
-    shift(board, side, move.from, move.to);
-    const depth = 1 + maxDoubles(board, side, die, count - 1, nextFrozen(frozen, move, rules), rules);
-    unshift(board, side, move.from, move.to, move.hit);
-    if (depth > best) best = depth;
-    if (best === count) break;
+  shift(board, side, move.from, move.to);
+  const total = 1 + mostDice(board, side, left, follow(trail, board, side, move, rules), rules);
+  unshift(board, side, move.from, move.to, move.hit);
+  return total;
+}
+
+/** Buradan en çok kaç zar daha oynanabilir? El kurala uygun bitirilemiyorsa eksi sonsuz. */
+function mostDice(board: Board, side: Side, left: readonly number[], trail: Trail, rules: MoveRules): number {
+  let most = isSettled(board, side, trail) ? 0 : Number.NEGATIVE_INFINITY;
+  for (const die of new Set(left)) {
+    const rest = removeDie(left, die);
+    for (const move of singleMoves(board, side, die)) {
+      most = Math.max(most, reach(board, side, move, rest, trail, rules));
+      if (most === left.length) return most;
+    }
   }
-  return best;
+  return most;
 }
 
 /**
@@ -82,37 +119,24 @@ export function legalMoves(
   source: Board,
   side: Side,
   left: readonly number[],
-  frozen = 0,
+  trail: Trail = [],
   rules: MoveRules = DEFAULT_MOVE_RULES,
 ): Move[] {
-  if (left.length === 0) return [];
   const board = source.slice();
-  const [a, b] = left as [number, number | undefined];
-  if (b === undefined) return singleMoves(board, side, a, frozen);
-
-  if (a === b) {
-    const scored = singleMoves(board, side, a, frozen).map((move) => {
-      shift(board, side, move.from, move.to);
-      const rest = maxDoubles(board, side, a, left.length - 1, nextFrozen(frozen, move, rules), rules);
-      unshift(board, side, move.from, move.to, move.hit);
-      return { move, depth: 1 + rest };
-    });
-    const best = scored.reduce((max, s) => Math.max(max, s.depth), 0);
-    return scored.filter((s) => s.depth === best).map((s) => s.move);
+  let best: Move[] = [];
+  let most = 1;
+  for (const die of new Set(left)) {
+    const rest = removeDie(left, die);
+    for (const move of singleMoves(board, side, die)) {
+      const total = reach(board, side, move, rest, trail, rules);
+      if (total > most) best = [];
+      if (total >= most) best.push(move);
+      most = Math.max(most, total);
+    }
   }
-
-  const keepsOther = (move: Move, rest: number): boolean => {
-    shift(board, side, move.from, move.to);
-    const ok = singleMoves(board, side, rest, nextFrozen(frozen, move, rules)).length > 0;
-    unshift(board, side, move.from, move.to, move.hit);
-    return ok;
-  };
-  const withA = singleMoves(board, side, a, frozen);
-  const withB = singleMoves(board, side, b, frozen);
-  const both = [...withA.filter((m) => keepsOther(m, b)), ...withB.filter((m) => keepsOther(m, a))];
-  if (both.length > 0) return both;
-  const [high, low] = a > b ? [withA, withB] : [withB, withA];
-  return high.length > 0 ? high : low;
+  if (most > 1 || left.length !== 2) return best;
+  const high = Math.max(...best.map((move) => move.die));
+  return best.filter((move) => move.die === high);
 }
 
 export function removeDie(left: readonly number[], die: number): number[] {
@@ -127,14 +151,14 @@ export function destinations(
   side: Side,
   left: readonly number[],
   from: number,
-  frozen = 0,
+  trail: Trail = [],
   rules: MoveRules = DEFAULT_MOVE_RULES,
 ): Map<number, Move[]> {
   const found = new Map<number, Move[]>();
   const hits = (path: Move[]) => path.reduce((n, m) => n + (m.hit ? 1 : 0), 0);
 
-  const walk = (b: Board, dice: readonly number[], point: number, mask: number, path: Move[]) => {
-    for (const move of legalMoves(b, side, dice, mask, rules)) {
+  const walk = (b: Board, dice: readonly number[], point: number, seen: Trail, path: Move[]) => {
+    for (const move of legalMoves(b, side, dice, seen, rules)) {
       if (move.from !== point) continue;
       const next = [...path, move];
       const known = found.get(move.to);
@@ -144,10 +168,10 @@ export function destinations(
       if (move.to === OFF) continue;
       const after = b.slice();
       shift(after, side, move.from, move.to);
-      walk(after, removeDie(dice, move.die), move.to, nextFrozen(mask, move, rules), next);
+      walk(after, removeDie(dice, move.die), move.to, follow(seen, after, side, move, rules), next);
     }
   };
-  walk(board, left, from, frozen, []);
+  walk(board, left, from, trail, []);
   return found;
 }
 
@@ -161,13 +185,13 @@ export function allPlays(
   start: Board,
   side: Side,
   left: readonly number[],
-  frozen = 0,
+  trail: Trail = [],
   rules: MoveRules = DEFAULT_MOVE_RULES,
 ): Play[] {
   const results = new Map<string, Play>();
   const seen = new Set<string>();
-  const walk = (board: Board, dice: readonly number[], mask: number, path: Move[]) => {
-    const moves = legalMoves(board, side, dice, mask, rules);
+  const walk = (board: Board, dice: readonly number[], trail: Trail, path: Move[]) => {
+    const moves = legalMoves(board, side, dice, trail, rules);
     if (moves.length === 0) {
       const key = board.join();
       if (!results.has(key)) results.set(key, { moves: path, board });
@@ -177,13 +201,13 @@ export function allPlays(
       const after = board.slice();
       shift(after, side, move.from, move.to);
       const rest = removeDie(dice, move.die);
-      const nextMask = nextFrozen(mask, move, rules);
-      const key = `${after.join()}|${rest.join()}|${nextMask}`;
+      const next = follow(trail, after, side, move, rules);
+      const key = `${after.join()}|${rest.join()}|${next.join()}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      walk(after, rest, nextMask, [...path, move]);
+      walk(after, rest, next, [...path, move]);
     }
   };
-  walk(start.slice(), left, frozen, []);
+  walk(start.slice(), left, trail, []);
   return [...results.values()];
 }
