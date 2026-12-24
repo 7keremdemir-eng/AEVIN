@@ -239,6 +239,7 @@
     line-height: 1.6;
   }
 
+  p + p,
   p + ul,
   ul + p {
     margin-top: 12px;
@@ -278,49 +279,6 @@
       grid-column: 1;
       max-width: 400px;
       margin-bottom: 30px;
-    }
-  }
-}
-
-.compare {
-  width: 100%;
-  min-width: 520px;
-  margin-bottom: 10px;
-  border-collapse: collapse;
-
-  th,
-  td {
-    padding: 10px 14px 10px 0;
-    text-align: left;
-    vertical-align: top;
-  }
-
-  tbody tr {
-    border-top: 1px solid var(--line-soft);
-  }
-
-  tbody th {
-    width: 9em;
-    font-weight: 620;
-  }
-
-  /* Telefonda üç sütun sığmaz: kuralın adı, iki karşılığının üstünde kendi satırında durur. */
-  @media (max-width: 600px) {
-    min-width: 0;
-
-    tr {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-    }
-
-    thead td {
-      display: none;
-    }
-
-    tbody th {
-      grid-column: 1 / -1;
-      width: auto;
-      padding-bottom: 0;
     }
   }
 }

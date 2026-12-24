@@ -108,7 +108,7 @@ describe.each(stores)('%s deposu', (_name, open) => {
     b.enter(code);
     b.sit();
     world.advance(20_000);
-    b.send({ t: 'resign', kind: 'gammon' });
+    b.send({ t: 'resign', kind: 'backgammon' });
     expect(a.match.winner).toBe(0);
     const rows = a.request<{ name: string }[]>({ t: 'leaderboard', period: 'all' });
     expect(rows.map((r) => r.name)).toEqual(['Kerem', 'Ali']);

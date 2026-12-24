@@ -112,7 +112,7 @@ function ResignDialog({ onClose }: { onClose(): void }) {
           ),
         }))}
         onChange={setKind}
-        hint="Bu oyunu bitirir, maç sürer. Mars ihtimali varsa rakibin teklifi reddedip oynamaya devam edebilir."
+        hint="Bu oyunu bitirir, maç sürer. Daha çok puan alabileceği bir oyunda rakibin teklifi reddedip oynamaya devam edebilir."
       />
     </Dialog>
   );

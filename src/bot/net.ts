@@ -1,4 +1,5 @@
 import { type Board, OFF, other, type Side } from '../shared/engine';
+import type { RoomRules } from '../shared/options';
 import { createSparse, encodeFeatures, INPUTS } from './features';
 import { HIDDEN, WEIGHTS } from './weights';
 
@@ -88,5 +89,6 @@ export function evaluate(board: Board, side: Side): Outcome {
   };
 }
 
-/** Beklenen puan: +1 tek oyun, +2 mars. */
-export const equity = (o: Outcome): number => 2 * o.win - 1 + o.winGammon - o.loseGammon;
+/** Beklenen puan: tek oyun 1, mars 2, kuralda varsa katmerli mars 3. */
+export const equity = (o: Outcome, { tripleGame }: Pick<RoomRules, 'tripleGame'>): number =>
+  2 * o.win - 1 + o.winGammon - o.loseGammon + (tripleGame ? o.winBackgammon - o.loseBackgammon : 0);

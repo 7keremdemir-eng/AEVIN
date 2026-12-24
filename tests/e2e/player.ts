@@ -227,6 +227,14 @@ export class Player {
     );
   }
 
+  /** Zar atacağı ele gelir: oyuna o başladıysa önce açılış zarlarını oynar. */
+  async toRoll(side: Side): Promise<Probe> {
+    const mine = (now: Probe) => now.turn === side && !now.rolling;
+    const now = await this.until((now) => mine(now) && ['roll', 'move'].includes(now.phase), 30_000);
+    if (now.phase === 'move') await this.playTurn(side);
+    return this.until((now) => mine(now) && now.phase === 'roll', 30_000);
+  }
+
   /** Sırası gelmiş oyuncunun elini baştan sona oynar. */
   async playTurn(side: Side, rules?: RoomRules): Promise<void> {
     let probe = (await this.probe())!;

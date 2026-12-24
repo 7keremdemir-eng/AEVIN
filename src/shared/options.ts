@@ -28,12 +28,16 @@ export const TARGETS = [1, 3, 5, 7, 9, 11] as const;
 export const TURN_SECONDS = [0, 30, 45, 60, 90] as const;
 
 export const RULESETS: Record<Exclude<RulesetId, 'custom'>, RoomRules> = {
+  /**
+   * Türkiye Tavla Birliği'nin turnuva kuralları (turkiyetavla.com/ttb-turnuva-kurallari).
+   * Vur-kaç yasağı o metinde yoktur, kahvehane âdetidir.
+   */
   turkish: {
     noHitAndRun: true,
-    tripleGame: false,
+    tripleGame: true,
     cube: true,
-    playOpeningDice: false,
-    winnerStarts: true,
+    playOpeningDice: true,
+    winnerStarts: false,
   },
   international: {
     noHitAndRun: false,

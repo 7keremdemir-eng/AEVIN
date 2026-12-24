@@ -548,9 +548,12 @@ class Table {
     const { seat } = this;
     if (!shown || !room || seat === null) return;
     const { game } = shown;
+    // Açılış zarları oynanıyorsa ilk el zar atılmadan, doğrudan hamleyle başlar.
+    const opens =
+      game.phase === 'move' && game.turnNo === 0 && game.opening.length > 0 && this.rules.playOpeningDice;
     const mine =
       shown.winner === null &&
-      ((game.phase === 'roll' && game.turn === seat && !isPassing(shown)) ||
+      (((opens || (game.phase === 'roll' && !isPassing(shown))) && game.turn === seat) ||
         (game.phase === 'double' && game.turn !== seat));
     const key = mine ? `${shown.id}:${game.no}:${game.turnNo}:${game.phase}` : '';
     if (key && key !== this.turnKey && !room.seats[seat]?.auto.roll) {

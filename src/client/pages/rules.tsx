@@ -25,6 +25,14 @@ export default function RulesPage() {
         </section>
 
         <section>
+          <h2>Başlangıç</h2>
+          <p>
+            Her oyunun başında iki oyuncu birer zar atar. Büyük atan başlar ve ilk elinde o iki zarı oynar.
+            Zarlar eşit gelirse yeniden atılır.
+          </p>
+        </section>
+
+        <section>
           <h2>Hamle</h2>
           <ul>
             <li>İki zar atılır, her zar ayrı bir hamledir. Aynı pulu iki kez de oynayabilirsin.</li>
@@ -47,6 +55,23 @@ export default function RulesPage() {
         </section>
 
         <section>
+          <h2>Vur kaç</h2>
+          <p>
+            Türk usulünde kendi evinde kıran pul, aynı elde kendi pullarının üstüne kaçamaz: ne hazır bir
+            kapıya girebilir ne de tek duran pulunla kapı yapabilir. Ya kırdığı yerde kalır ya da açıkta
+            ilerler.
+          </p>
+          <ul>
+            <li>
+              Açıkta ilerlerken bir pul daha kırabilir. Rakibin 3. ve 1. hanelerde birer açığı varken 3-2
+              atarsan 6. hanedeki pulunla ikisini de kırarsın.
+            </li>
+            <li>Kırdığı yerde kalan pulun üstüne başka bir pulunu getirip kapı yapabilirsin.</li>
+            <li>Evinin dışında kıran pul istediği yere kaçabilir.</li>
+          </ul>
+        </section>
+
+        <section>
           <h2>Toplamak</h2>
           <p>
             Bütün pulların evine girince toplamaya başlarsın. Zar hangi haneyi gösteriyorsa oradan bir pul
@@ -59,6 +84,8 @@ export default function RulesPage() {
           <h2>Mars</h2>
           <p>
             Rakip hiç pul toplayamadan oyunu bitirirsen <strong>mars</strong> olur ve oyun iki puan sayılır.
+            Üstelik kırık pulu ya da senin evinde pulu kaldıysa <strong>katmerli mars</strong> olur, üç puan
+            sayılır.
           </p>
         </section>
 
@@ -100,44 +127,19 @@ export default function RulesPage() {
         </section>
 
         <section>
-          <h2>Türk usulü ile uluslararası arasındaki farklar</h2>
-          <div className="table-scroll">
-            <table className="compare">
-              <thead>
-                <tr>
-                  <td />
-                  <th scope="col">Türk usulü</th>
-                  <th scope="col">Uluslararası</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Vur kaç</th>
-                  <td>
-                    Kendi evinde kıran pul, aynı elde kendi pullarının üstüne kaçamaz. Açıkta kaldıkça
-                    ilerler, bir pul daha kırabilir.
-                  </td>
-                  <td>Serbest.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Katmerli mars</th>
-                  <td>Yok, mars en fazla 2 puan.</td>
-                  <td>Rakibin pulu evinde ya da kırıkta kaldıysa 3 puan.</td>
-                </tr>
-                <tr>
-                  <th scope="row">İlk el</th>
-                  <td>Büyük atan başlar, zarını yeniden atar.</td>
-                  <td>Büyük atan, açılıştaki iki zarı oynar.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Sonraki oyun</th>
-                  <td>Kazanan başlar.</td>
-                  <td>Yeniden açılış zarı atılır.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="muted">Oda kurarken bu kuralları tek tek de değiştirebilirsin.</p>
+          <h2>Türk usulü ve uluslararası</h2>
+          <p>
+            Türk usulü,{' '}
+            <a href="https://turkiyetavla.com/ttb-turnuva-kurallari" target="_blank" rel="noreferrer">
+              Türkiye Tavla Birliği’nin turnuva kurallarına
+            </a>{' '}
+            göredir. Uluslararasından tek farkı vur-kaç yasağıdır. O yasak birliğin metninde yoktur, kahvehane
+            âdetidir.
+          </p>
+          <p className="muted">
+            Oda kurarken vur-kaçı, katmerli marsı ve oyuna kimin nasıl başlayacağını tek tek
+            değiştirebilirsin.
+          </p>
         </section>
 
         <section>

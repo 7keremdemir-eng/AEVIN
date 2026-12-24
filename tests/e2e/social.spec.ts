@@ -87,6 +87,6 @@ test('lobideki oyuncu masaya çağrılır, davet kartından tek dokunuşla oturu
     .getByRole('button', { name: 'Masaya otur' })
     .click();
   await friend.boardReady();
-  await friend.until((now) => now.phase === 'roll');
+  await friend.until((now) => now.phase === 'move');
   expect([...host.errors, ...friend.errors]).toEqual([]);
 });

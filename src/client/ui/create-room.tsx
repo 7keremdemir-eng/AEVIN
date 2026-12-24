@@ -15,8 +15,8 @@ import { Avatar, Button, Dialog, Segmented, Switch } from './kit';
 import { savedOptions, saveOptions, useGoToTable } from './play';
 
 const RULE_TEXT: Record<'turkish' | 'international' | 'custom', string> = {
-  turkish: 'Mars 2 puan. Kendi evinde kırıp kaçmak yok. Sonraki oyuna kazanan başlar.',
-  international: 'Kırıp kaçmak serbest. Katmerli mars 3 puan. Açılış zarı oynanır.',
+  turkish: 'Türkiye Tavla Birliği turnuva kuralları. Ek olarak kendi evinde vurup kaçmak yasak.',
+  international: 'Türk usulünden tek farkı: kendi evinde vurup kaçmak serbest.',
   custom: 'Kuralları aşağıdan tek tek seçtin.',
 };
 

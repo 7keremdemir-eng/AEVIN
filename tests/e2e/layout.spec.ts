@@ -36,7 +36,7 @@ for (const viewport of Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[])
     await expectInside(page, me.button('Kopyala'));
 
     await me.button('Kalfa').click();
-    await me.until((now) => now.turn === 0 && now.phase === 'roll', 30_000);
+    await me.toRoll(0);
     await expectInside(page, me.button('Zar at'));
     for (const name of ['Lobiye dön', 'Oto zar', 'Oto toplama', 'Diğer'])
       await expectInside(page, me.button(name));

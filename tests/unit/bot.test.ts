@@ -29,7 +29,7 @@ interface Reference {
 const reference = JSON.parse(
   readFileSync(new URL('./bot-reference.json', import.meta.url), 'utf8'),
 ) as Reference[];
-const rules = { noHitAndRun: false };
+const rules = { noHitAndRun: false, tripleGame: false };
 
 describe('sinir ağı', () => {
   it('TypeScript çıkarımı C++ eğiticisiyle aynı sonucu verir', () => {
@@ -149,6 +149,19 @@ describe('toplama tablosu', () => {
       });
       expect(paths(moves)).toBe('1/0 1/0 1/0 1/0');
     }
+  });
+});
+
+describe('katmerli mars', () => {
+  it('sayılıyorsa robot geride pul bırakmaz, sayılmıyorsa evine koşar', () => {
+    // Mars nasılsa olacak; iki pul da rakibin evinden çıkarsa üç yerine iki sayı verilir.
+    const late = board({ 23: 2, 6: 5, 5: 4, 4: 4 }, { 1: 3, 3: 1 });
+    const play = (tripleGame: boolean) =>
+      choosePlay(late, 0, [6, 5], { level: 'hard', rules: { noHitAndRun: true, tripleGame } })
+        .map((m) => `${m.from}/${m.to}`)
+        .join(' ');
+    expect(play(true)).toBe('23/17 23/18');
+    expect(play(false)).toBe('23/17 17/12');
   });
 });
 

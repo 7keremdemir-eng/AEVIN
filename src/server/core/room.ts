@@ -30,7 +30,7 @@ import {
   type WinKind,
   winKind,
 } from '../../shared/game';
-import type { RoomOptions } from '../../shared/options';
+import type { RoomOptions, RoomRules } from '../../shared/options';
 import type {
   AutoPrefs,
   ChatMessage,
@@ -141,19 +141,22 @@ export interface RoomHost {
 export class RoomError extends Error {}
 
 /**
- * `quitter` maçı şimdi bırakırsa: bir el olsun oynadığı oyun rakibine yazılır
- * (mars daha olasıysa mars), sonra önde olan kazanır. Eşitlikte bırakan kaybeder.
+ * `quitter` maçı şimdi bırakırsa: bir el olsun oynadığı oyun rakibine en olası
+ * değeriyle (tek, mars, katmerli) yazılır, sonra önde olan kazanır. Eşitlikte bırakan kaybeder.
  */
-function settle({ score, game }: Match, quitter: Side) {
+function settle({ score, game }: Match, quitter: Side, { tripleGame }: RoomRules) {
   const rival = other(quitter);
   let kind: WinKind = 'single';
   let points = 0;
   if (game.phase !== 'over' && game.log.some((entry) => entry.s === quitter)) {
     const odds = evaluate(decodeBoard(game.start), game.turn);
-    const [loss, mars] = quitter === game.turn ? [1 - odds.win, odds.loseGammon] : [odds.win, odds.winGammon];
+    const [loss, mars, triple] =
+      quitter === game.turn
+        ? [1 - odds.win, odds.loseGammon, odds.loseBackgammon]
+        : [odds.win, odds.winGammon, odds.winBackgammon];
     // Katlamaya cevap vermeden kalkan, teklifi geri çevirmiş sayılır.
     const refused = game.phase === 'double' && quitter !== game.turn;
-    if (!refused && mars > loss / 2) kind = 'gammon';
+    if (!refused && mars > loss / 2) kind = tripleGame && triple > loss / 2 ? 'backgammon' : 'gammon';
     points = kindValue(kind) * game.cube;
   }
   const final: [number, number] = [...score];
@@ -322,6 +325,7 @@ export class Room {
   matchView(): MatchView | null {
     const match = this.state.match;
     if (!match) return null;
+    const { rules } = this.state.options;
     const { log: _log, ...game } = match.game;
     return {
       id: match.id,
@@ -333,7 +337,7 @@ export class Room {
       winner: match.winner,
       endReason: match.endReason,
       quitter: match.quitter ?? null,
-      ifLeft: [settle(match, 0).outcome, settle(match, 1).outcome],
+      ifLeft: [settle(match, 0, rules).outcome, settle(match, 1, rules).outcome],
       turnEndsAt: match.turnEndsAt,
       paused: match.pausedAt !== null,
       resignOffer: match.resignOffer,
@@ -810,7 +814,9 @@ export class Room {
       return;
     }
     if (this.state.seats[rival]!.user.bot) {
-      if (evaluate(board, rival).winGammon > 0.3) {
+      const odds = evaluate(board, rival);
+      const more = kind === 'single' ? odds.winGammon : odds.winBackgammon;
+      if (more > 0.3) {
         this.emit({ k: 'refuse', side: rival });
         this.botSays(rival, 'refuse', 1);
       } else {
@@ -862,7 +868,7 @@ export class Room {
 
   private cutShort(quitter: Side, reason: 'left' | 'timeout'): void {
     const match = this.state.match!;
-    const { outcome, kind, points } = settle(match, quitter);
+    const { outcome, kind, points } = settle(match, quitter, this.state.options.rules);
     match.quitter = quitter;
     if (match.game.phase !== 'over') this.closeGame(other(quitter), kind, points, reason);
     this.finishMatch(outcome.winner ?? other(quitter), reason);

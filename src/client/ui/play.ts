@@ -1,23 +1,30 @@
 import { useCallback } from 'react';
 import { useLocation } from 'wouter';
-import { DEFAULT_OPTIONS, type RoomOptions } from '../../shared/options';
+import { DEFAULT_OPTIONS, type RoomOptions, type RoomRules, RULESETS } from '../../shared/options';
 import { createRoom, invite } from '../client';
 import { RequestFailed } from '../net/connection';
 import { messageOf, toast, useApp } from '../state/app';
 import { ensureMe } from './identity';
 
 const OPTIONS_KEY = 'tavla.oda';
-/** 2: küp herkese açık gelmeye başladı. Önceki kayıtlarda kapalı görünmesi bir seçim değildi. */
-const SAVED_AS = 2;
+/**
+ * 2: küp herkese açık gelmeye başladı. Önceki kayıtlarda kapalı görünmesi bir seçim değildi.
+ * 3: Türk usulü, TTB'nin turnuva kurallarına göre değişti. Eskisini seçmiş olan yenisine geçer.
+ */
+const SAVED_AS = 3;
+
+const isOldTurkish = (rules: RoomRules): boolean =>
+  rules.noHitAndRun && !rules.tripleGame && !rules.playOpeningDice && rules.winnerStarts;
 
 /** En son kurulan odanın ayarları: her seferinde yeniden seçilmesin. */
 export function savedOptions(): RoomOptions {
   try {
-    const { v, ...saved } = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}') as Partial<RoomOptions> & {
-      v?: number;
-    };
-    const rules = { ...DEFAULT_OPTIONS.rules, ...saved.rules };
-    if (v !== SAVED_AS) rules.cube = DEFAULT_OPTIONS.rules.cube;
+    const { v = 1, ...saved } = JSON.parse(
+      localStorage.getItem(OPTIONS_KEY) ?? '{}',
+    ) as Partial<RoomOptions> & { v?: number };
+    let rules = { ...DEFAULT_OPTIONS.rules, ...saved.rules };
+    if (v < 2) rules.cube = DEFAULT_OPTIONS.rules.cube;
+    if (v < 3 && isOldTurkish(rules)) rules = { ...RULESETS.turkish, cube: rules.cube };
     return { ...DEFAULT_OPTIONS, ...saved, rules };
   } catch {
     return DEFAULT_OPTIONS;

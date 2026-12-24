@@ -4,14 +4,23 @@ import { Player, playUntil, seatTwo } from './player';
 
 test('küp açık gelir, tek oyunda kullanılmaz, kapatılınca öyle hatırlanır', async ({ browser }) => {
   const me = await Player.open(browser, 'Kerem', { viewport: 'phone' });
-  // Önceki sürümün sakladığı ayarda küp, seçilmediği hâlde kapalı görünür.
-  await me.page.addInitScript(() => {
+  // İlk sürümün sakladığı ayarda küp, seçilmediği hâlde kapalı görünür; Türk usulü de o günküdür.
+  const oldTurkish = {
+    noHitAndRun: true,
+    tripleGame: false,
+    cube: false,
+    playOpeningDice: false,
+    winnerStarts: true,
+  };
+  await me.page.addInitScript((rules) => {
     if (!localStorage.getItem('tavla.oda'))
-      localStorage.setItem('tavla.oda', JSON.stringify({ target: 5, rules: { cube: false } }));
-  });
+      localStorage.setItem('tavla.oda', JSON.stringify({ target: 5, rules }));
+  }, oldTurkish);
   await me.enterLobby();
   await me.button('Oda kur').first().click();
   const cube = me.page.getByRole('switch', { name: 'Katlama küpü' });
+  const turkish = me.page.getByRole('radio', { name: 'Türk usulü' });
+  await expect(turkish).toBeChecked();
   await expect(cube).toBeChecked();
   await me.page.getByRole('radio', { name: '1', exact: true }).check();
   await expect(cube).not.toBeChecked();
@@ -28,6 +37,16 @@ test('küp açık gelir, tek oyunda kullanılmaz, kapatılınca öyle hatırlan�
   await me.button('Oda kur').first().click();
   await expect(cube).toBeEnabled();
   await expect(cube).not.toBeChecked();
+  await me.page.keyboard.press('Escape');
+
+  // Küpü bir önceki sürümde kapatmış olanın seçimi, Türk usulü yenilenirken kaybolmaz.
+  await me.page.evaluate(
+    (rules) => localStorage.setItem('tavla.oda', JSON.stringify({ v: 2, target: 5, rules })),
+    oldTurkish,
+  );
+  await me.button('Oda kur').first().click();
+  await expect(turkish).toBeChecked();
+  await expect(cube).not.toBeChecked();
 });
 
 test('küp katlanır, pes edilir; önde olan kalksa da maç onundur, kalkmayan yeni rakip çağırır', async ({
@@ -37,9 +56,7 @@ test('küp katlanır, pes edilir; önde olan kalksa da maç onundur, kalkmayan y
     target: '5',
     second: { viewport: 'phone' },
   });
-  const starter = (await a.probe())!.turn;
-  await expect([a, b][starter]!.button('Zar at')).toBeVisible();
-  await expect([a, b][starter]!.button(/^Katla/)).toHaveCount(0);
+  for (const player of [a, b]) await expect(player.button(/^Katla/)).toHaveCount(0);
   const { turn } = await playUntil([a, b], (now) => now.phase === 'roll' && now.turnNo >= 2);
   const players = [a, b] as const;
   const me = players[turn];

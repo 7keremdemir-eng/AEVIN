@@ -9,7 +9,7 @@ Arkadaşlarınla tarayıcıda canlı oynanan tavla. Oda kur, linki gönder; arka
 - **Oda ve link:** Lobide oda kurulur, link WhatsApp'tan ya da karekodla gönderilir. Oda herkese ya da yalnızca linki olana açık olur.
 - **Canlı oyunlar:** Süren maçlar lobide tahtasıyla görünür. İsteyen girip izler, yazar, şaka yapar.
 - **Gerçekçi tahta:** 3B masa, fizikle yuvarlanan zarlar, dört tema. Eski telefonlar için sade 2B görünüm.
-- **Kurallar:** Türk usulü ya da uluslararası. 1'den 11 puana kadar maç, istenirse hamle süresi. Altı kapı da kapalıyken kırık pulu olana boşuna zar attırılmaz, sıra geçer.
+- **Kurallar:** Türk usulü ([Türkiye Tavla Birliği turnuva kuralları](https://turkiyetavla.com/ttb-turnuva-kurallari), ek olarak vur-kaç yasağı) ya da uluslararası. 1'den 11 puana kadar maç, istenirse hamle süresi. Altı kapı da kapalıyken kırık pulu olana boşuna zar attırılmaz, sıra geçer.
 - **Katlama küpü:** Sırası gelen oyunu iki kat puana çıkarmayı teklif eder; rakip ya kabul eder ya oyunu bırakır. İstenmezse oda kurarken kapatılır.
 - **Otomatikler:** Oto zar, oto toplama, tek seçenekli eli kendiliğinden oynama.
 - **Puan sistemi:** Genel, aylık ve haftalık skor tablosu, oyuncu profili, maç tekrarı.

@@ -6,7 +6,6 @@ import {
   hasContact,
   isAllHome,
   type Move,
-  type MoveRules,
   OFF,
   other,
   type Play,
@@ -14,10 +13,15 @@ import {
   type Side,
   type Trail,
 } from '../shared/engine';
+import { kindValue, winKind } from '../shared/game';
+import type { RoomRules } from '../shared/options';
 import { bearoffRolls } from './bearoff';
 import { equity, evaluate } from './net';
 
 export type BotLevel = 'easy' | 'medium' | 'hard';
+
+/** Hamle seçerken bilinmesi gerekenler: ne oynanabilir, oyun en çok kaç puan eder. */
+type PlayRules = Pick<RoomRules, 'noHitAndRun' | 'tripleGame'>;
 
 interface Style {
   /** Değerlendirmeye eklenen rastgele hata (puan cinsinden). */
@@ -36,15 +40,14 @@ const STYLES: Record<BotLevel, Style> = {
 const EVEN = { rolls: 0.005, points: 0.01 };
 
 /** Sıra rakipteyken `side` için beklenen puan. */
-function valueAfter(board: Board, side: Side): number {
-  const foe = other(side);
-  if (at(board, side, OFF) === CHECKERS) return at(board, foe, OFF) === 0 ? 2 : 1;
-  return -equity(evaluate(board, foe));
+function valueAfter(board: Board, side: Side, rules: PlayRules): number {
+  if (at(board, side, OFF) === CHECKERS) return kindValue(winKind(board, side, rules));
+  return -equity(evaluate(board, other(side)), rules);
 }
 
 /** Rakibin 21 farklı zarının hepsine en iyi cevabını hesaba katan değer. */
-function searchValue(board: Board, side: Side, rules: MoveRules): number {
-  if (at(board, side, OFF) === CHECKERS) return valueAfter(board, side);
+function searchValue(board: Board, side: Side, rules: PlayRules): number {
+  if (at(board, side, OFF) === CHECKERS) return valueAfter(board, side, rules);
   const foe = other(side);
   let total = 0;
   for (let a = 1; a <= 6; a++) {
@@ -52,7 +55,7 @@ function searchValue(board: Board, side: Side, rules: MoveRules): number {
       const left = a === b ? [a, a, a, a] : [a, b];
       let best = Number.NEGATIVE_INFINITY;
       for (const reply of allPlays(board, foe, left, [], rules)) {
-        const v = valueAfter(reply.board, foe);
+        const v = valueAfter(reply.board, foe, rules);
         if (v > best) best = v;
       }
       total += (a === b ? 1 : 2) * best;
@@ -87,7 +90,7 @@ function fastest(plays: Play[], side: Side): Play {
 
 export interface ChooseOptions {
   level: BotLevel;
-  rules: MoveRules;
+  rules: PlayRules;
   /** Elin başı değilse, bu elde vuran pulların izi. */
   trail?: Trail;
   random?: () => number;
@@ -106,7 +109,7 @@ export function choosePlay(
 
   const { noise, search } = STYLES[level];
   let options = plays
-    .map((play) => ({ play, value: valueAfter(play.board, side), slip: (random() - 0.5) * 2 * noise }))
+    .map((play) => ({ play, value: valueAfter(play.board, side, rules), slip: (random() - 0.5) * 2 * noise }))
     .sort((x, y) => y.value + y.slip - x.value - x.slip);
   if (search > 0) {
     const cutoff = options[0]!.value - 0.16;

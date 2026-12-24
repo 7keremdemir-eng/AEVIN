@@ -13,9 +13,9 @@ test('hamle geri alınır, sürüklenerek oynanır, el oyuncu isteyince biter', 
   const players = [a, b] as const;
   const me = players[start.turn];
   const rival = players[other(start.turn)];
-  await expect(rival.button('Zar at')).toHaveCount(0);
-  await me.button('Zar at').click();
+  // Büyük atan başlar: zar atmadan, açılıştaki iki zarı oynar.
   const rolled = await me.until((now) => now.phase === 'move' && !now.rolling);
+  for (const player of players) await expect(player.button('Zar at')).toHaveCount(0);
   const [move] = Player.legal(rolled);
 
   await me.playMove(rolled, move!);
@@ -64,7 +64,7 @@ test('bota karşı oynanır, ipucu istenip önerilen el oynanır', async ({ brow
   await me.boardReady();
   await expect(me.page.getByRole('region', { name: 'Çırak Temel' })).toBeVisible();
 
-  const mine = await me.until((now) => now.turn === 0 && now.phase === 'roll', 30_000);
+  const mine = await me.toRoll(0);
   await me.button('Zar at').click();
   await me.until((now) => now.phase === 'move' && !now.rolling && Player.legal(now).length > 0);
   await me.button('İpucu').click();
@@ -85,7 +85,7 @@ test('3B masada pul dokunuşla oynanır', async ({ browser }) => {
   // Boş ya da kapkara bir tuval bu kadar yer tutmaz.
   expect((await me.page.locator('.stage').screenshot()).length).toBeGreaterThan(60_000);
 
-  await me.until((now) => now.turn === 0 && now.phase === 'roll', 30_000);
+  await me.toRoll(0);
   await me.button('Zar at').click();
   const rolled = await me.until(
     (now) => now.phase === 'move' && !now.rolling && Player.legal(now).length > 0,

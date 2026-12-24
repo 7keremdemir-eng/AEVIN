@@ -159,7 +159,7 @@ export function undoMove(game: TurnView & Pick<GameState, 'dice'>): Move | null 
   return last;
 }
 
-export function winKind(board: Board, winner: Side, rules: RoomRules): WinKind {
+export function winKind(board: Board, winner: Side, rules: Pick<RoomRules, 'tripleGame'>): WinKind {
   const loser = other(winner);
   if (at(board, loser, OFF) > 0) return 'single';
   if (rules.tripleGame) {
