@@ -108,8 +108,8 @@ describe('aktarıcı', () => {
     await vi.waitFor(() => expect([heard('y'), heard('x')]).toEqual([twenty(0), twenty(1)]), 5000);
     // Saklanan kayıtların ara hâlleri atlanabilir, sonuncusu atlanamaz.
     const late = join(urls, ['oda/+']);
-    await vi.waitFor(() => expect(late.got).toHaveLength(3), 5000);
-    expect(Object.fromEntries(late.got)).toEqual({ 'oda/0': 39, 'oda/1': 37, 'oda/2': 38 });
+    const last = { 'oda/0': 39, 'oda/1': 37, 'oda/2': 38 };
+    await vi.waitFor(() => expect(Object.fromEntries(late.got)).toEqual(last), 5000);
   });
 
   test('başka sitenin mesajları duyulmaz', async () => {
