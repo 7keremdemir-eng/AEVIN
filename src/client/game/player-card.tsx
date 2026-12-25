@@ -109,6 +109,7 @@ export const PlayerCard = memo(function PlayerCard({ side, place }: { side: Side
         <strong>{seat.name}</strong>
         <small>
           <Status seat={seat} side={side} turn={active} shutOut={shutOut} />
+          {seat.torpil && <span className="torpil"> · Torpilli</span>}
         </small>
       </div>
       {board && (

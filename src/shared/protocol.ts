@@ -7,7 +7,7 @@ import type { PrankId, ReactionId } from './social';
 export type { ClientMessage, ClientNotice, ClientRequest } from '../server/core/messages';
 
 /** Uyumsuz istemciler (eski sekme) sayfayı yenilemeye yönlendirilir. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 export interface AutoPrefs {
   /** Sıra gelince zarı kendiliğinden at. */
@@ -75,6 +75,8 @@ export interface SeatView extends PublicUser {
   /** Rövanş / sonraki oyun için hazır. */
   ready: boolean;
   auto: AutoPrefs;
+  /** Robota karşı torpil açtı: zarlar ondan yana. */
+  torpil: boolean;
 }
 
 export interface GameSummary {
@@ -125,6 +127,8 @@ export interface MatchView {
   autoAt: number | null;
   ratingChange: [number, number] | null;
   stats: [DiceStats, DiceStats];
+  /** Bu maçta torpilli zar atıldı; zarlar kilitten doğrulanamaz. */
+  rigged: boolean;
   fair: { commit: string; client: string; server: string | null };
 }
 

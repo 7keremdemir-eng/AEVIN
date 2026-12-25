@@ -72,6 +72,14 @@ test('bota karşı oynanır, ipucu istenip önerilen el oynanır', async ({ brow
   await me.until((now) => now.turnNo > mine.turnNo || Player.legal(now).length === 0);
   await me.until((now) => now.turn === 1);
   await me.until((now) => now.turn === 0 && now.phase === 'roll', 30_000);
+
+  await me.button('Diğer').click();
+  await me.page.getByRole('menuitem', { name: 'Torpil yap' }).click();
+  await expect(me.page.getByRole('region', { name: me.name }).getByText('Torpilli')).toBeVisible();
+  await me.button('Diğer').click();
+  await expect(me.page.getByRole('menuitem', { name: 'Torpili kapat' })).toBeVisible();
+  await me.page.getByRole('menuitem', { name: 'Zar raporu' }).click();
+  await expect(me.page.getByRole('dialog', { name: 'Zar raporu' })).toBeVisible();
   expect(me.errors).toEqual([]);
 });
 

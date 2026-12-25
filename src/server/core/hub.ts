@@ -392,6 +392,9 @@ export class Hub implements RoomHost {
       case 'auto':
         room.setAuto(user.id, body.auto);
         return;
+      case 'torpil':
+        room.setTorpil(user.id, body.on);
+        return;
       case 'roll':
         room.roll(user.id);
         return;

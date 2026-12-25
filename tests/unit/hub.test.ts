@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CLAIM_AFTER } from '../../src/server/core/room';
 import {
+  allPlays,
+  at,
   commitment,
   decodeBoard,
   diceAt,
+  diceToLeft,
   encodeBoard,
   initialBoard,
   isValidBoard,
@@ -913,6 +916,67 @@ describe('botlar', () => {
     },
     60_000,
   );
+
+  it('torpil açılınca zarlar oyuncudan yana gelir, herkes görür, puan işlemez', () => {
+    const world = new World(11);
+    const a = world.player('Kerem');
+    const watcher = world.player('Ali');
+    const code = a.create({ target: 3 }, 'medium');
+    watcher.enter(code);
+    a.send({ t: 'auto', auto });
+    a.send({ t: 'torpil', on: true });
+    expect(watcher.room.seats.map((s) => s!.torpil)).toEqual([true, false]);
+    expect(watcher.last('chat')!.msg.text).toBe('Kerem torpil yaptı: zarlar ondan yana');
+    for (let i = 0; i < 1500 && a.room.status !== 'finished'; i++) {
+      world.advance(1000);
+      if (!a.inbox.some((m) => m.t === 'g')) continue;
+      const { phase, turn } = a.match.game;
+      if (phase === 'move' && turn === 0) playTurn(() => a);
+      if (phase === 'over') a.send({ t: 'ready', seed: 'cd'.repeat(16) });
+    }
+    // İlk yasal hamleyi oynayan biri bile kazanır.
+    expect(a.match.winner).toBe(0);
+    expect(a.match).toMatchObject({ rigged: true, ratingChange: null });
+    expect(a.match.stats[0].hits).toBeGreaterThan(a.match.stats[1].hits);
+    for (const { ev } of a.all('g')) if (ev.k === 'opening') expect(ev.starter).toBe(0);
+    expect(world.errors).toEqual([]);
+  }, 60_000);
+
+  it('süren maçta açılıp kapanır; kapanınca zar kilitli sıradan devam eder', () => {
+    const world = new World(12);
+    const a = world.player('Kerem');
+    const code = a.create({ target: 1 }, 'easy');
+    world.advance(3000);
+    open(world, a);
+    const room = world.hub.roomByCode(code)!;
+    const start = board({ 6: 5, 8: 5, 13: 5 }, { 25: 1, 20: 1, 6: 13 });
+    const roll = () => {
+      room.arrange({ phase: 'roll', turn: 0, board: encodeBoard(start) });
+      a.send({ t: 'roll' });
+      return a.match.game.dice!;
+    };
+    expect(a.match.rigged).toBe(false);
+    const { diceIndex } = room.state.match!;
+    a.send({ t: 'torpil', on: true });
+    // Gelen her zar 5'teki pulu kırıp üstüne kapı aldırır.
+    for (let i = 0; i < 8; i++) {
+      const plays = allPlays(start, 0, diceToLeft(roll()), [], RULESETS.turkish);
+      expect(plays.some((p) => p.moves.some((m) => m.hit) && at(p.board, 0, 5) >= 2)).toBe(true);
+    }
+    expect(a.match.rigged).toBe(true);
+    a.send({ t: 'torpil', on: false });
+    expect(a.room.seats[0]!.torpil).toBe(false);
+    const { server, client } = room.state.match!.fair;
+    for (let i = 0; i < 5; i++) expect(roll()).toEqual(diceAt(server, client, diceIndex + i));
+  });
+
+  it('insana karşı torpil olmaz', () => {
+    const world = new World(13);
+    const { a, b } = seat(world);
+    a.send({ t: 'torpil', on: true });
+    expect(a.last('toast')!.text).toBe('Torpil yalnızca robota karşı açılır.');
+    expect(b.room.seats.map((s) => s!.torpil)).toEqual([false, false]);
+  });
 
   it('bota karşı ipucu verilir, insana karşı verilmez', () => {
     const world = new World(3);

@@ -1,6 +1,7 @@
 import { type BotLevel, choosePlay } from '../../bot';
 import { doublingGain, shouldTake } from '../../bot/cube';
 import { evaluate } from '../../bot/net';
+import { torpilDice } from '../../bot/torpil';
 import {
   allPlays,
   commitment,
@@ -79,6 +80,8 @@ interface Seat {
   awaySince: number | null;
   timeouts: number;
   ready: boolean;
+  /** Robota karşı torpil: zarlar bu oyuncudan yana. */
+  torpil?: boolean;
 }
 
 interface Match {
@@ -97,6 +100,8 @@ interface Match {
   fair: { server: string; commit: string; client: string };
   /** Bu maçta kaçıncı zardayız (adil zar sırası). */
   diceIndex: number;
+  /** En az bir zar torpille geldi. */
+  rigged?: boolean;
   stats: [DiceStats, DiceStats];
   gammons: [number, number];
   ratingChange: [number, number] | null;
@@ -306,6 +311,7 @@ export class Room {
         awaySince: seat.awaySince,
         ready: seat.ready,
         auto: seat.auto,
+        torpil: seat.torpil ?? false,
       };
     return {
       code: state.code,
@@ -345,6 +351,7 @@ export class Room {
       autoAt: this.auto?.countdown ? this.auto.at : null,
       ratingChange: match.ratingChange,
       stats: match.stats,
+      rigged: match.rigged ?? false,
       fair: {
         commit: match.fair.commit,
         client: match.fair.client,
@@ -480,6 +487,28 @@ export class Room {
     this.emitMeta();
   }
 
+  /** Yalnızca robota karşı ve herkesin göreceği şekilde: zarlar bu oyuncudan yana gelir. */
+  setTorpil(userId: string, on: boolean): void {
+    const side = this.sideOf(userId);
+    if (side === null) return;
+    const seat = this.state.seats[side]!;
+    if (on && !this.state.seats[other(side)]?.user.bot)
+      throw new RoomError('Torpil yalnızca robota karşı açılır.');
+    if ((seat.torpil ?? false) === on) return;
+    seat.torpil = on;
+    this.system(
+      on ? `${seat.user.name} torpil yaptı: zarlar ondan yana` : `${seat.user.name} torpili kapattı`,
+    );
+    this.emitMeta();
+  }
+
+  /** Torpil açıksa zarların kayırdığı taraf. */
+  private get favoured(): Side | null {
+    const { seats } = this.state;
+    for (const side of [0, 1] as const) if (seats[side]?.torpil && seats[other(side)]?.user.bot) return side;
+    return null;
+  }
+
   chat(user: PublicUser, text: string): void {
     const side = this.sideOf(user.id);
     if (side === null && !this.state.options.spectatorChat)
@@ -585,7 +614,7 @@ export class Room {
     const rolls: Dice[] = [];
     let dice: Dice;
     do {
-      dice = this.nextDice();
+      dice = this.nextDice(null);
       rolls.push(dice);
     } while (dice[0] === dice[1]);
     const starter: Side = dice[0] > dice[1] ? 0 : 1;
@@ -612,8 +641,19 @@ export class Room {
 
   // -------------------------------------------------------------- el akışı
 
-  private nextDice(): Dice {
+  /** Sıradaki zar; açılışta (`null`) iki taraf birer zar atar. */
+  private nextDice(side: Side | null): Dice {
     const match = this.state.match!;
+    const { favoured } = this;
+    if (favoured !== null) {
+      match.rigged = true;
+      const board = decodeBoard(match.game.board);
+      const options = { rules: this.state.options.rules, random: () => this.host.random() };
+      if (side !== null) return torpilDice(board, side, side === favoured, options);
+      const [a, b] = torpilDice(board, favoured, true, { ...options, opening: true });
+      const [high, low] = a > b ? [a, b] : [b, a];
+      return favoured === 0 ? [high, low] : [low, high];
+    }
     return diceAt(match.fair.server, match.fair.client, match.diceIndex++);
   }
 
@@ -669,7 +709,7 @@ export class Room {
       this.doCommit();
       return;
     }
-    const dice = this.nextDice();
+    const dice = this.nextDice(side);
     setDice(game, dice);
     this.countDice(side, dice);
     match.resignOffer = null;

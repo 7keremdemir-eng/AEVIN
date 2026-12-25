@@ -21,7 +21,7 @@ import { equity, evaluate } from './net';
 export type BotLevel = 'easy' | 'medium' | 'hard';
 
 /** Hamle seçerken bilinmesi gerekenler: ne oynanabilir, oyun en çok kaç puan eder. */
-type PlayRules = Pick<RoomRules, 'noHitAndRun' | 'tripleGame'>;
+export type PlayRules = Pick<RoomRules, 'noHitAndRun' | 'tripleGame'>;
 
 interface Style {
   /** Değerlendirmeye eklenen rastgele hata (puan cinsinden). */
@@ -40,7 +40,7 @@ const STYLES: Record<BotLevel, Style> = {
 const EVEN = { rolls: 0.005, points: 0.01 };
 
 /** Sıra rakipteyken `side` için beklenen puan. */
-function valueAfter(board: Board, side: Side, rules: PlayRules): number {
+export function valueAfter(board: Board, side: Side, rules: PlayRules): number {
   if (at(board, side, OFF) === CHECKERS) return kindValue(winKind(board, side, rules));
   return -equity(evaluate(board, other(side)), rules);
 }

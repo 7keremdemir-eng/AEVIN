@@ -135,24 +135,30 @@ function FairDialog({ onClose }: { onClose(): void }) {
   };
   return (
     <Dialog title="Zar raporu" onClose={onClose}>
-      <p>
-        Maçın bütün zarları, maç başlamadan önce kilitlenen gizli bir sayıyla iki oyuncunun tarayıcısından
-        gelen rastgele sayılardan hesaplanır. Sunucu dahil kimse zarı sonradan değiştiremez.
-      </p>
+      {match?.rigged ? (
+        <p>Bu maçta robota karşı torpil açıldı. Zarlar rastgele gelmedi, torpilli oyuncudan yana seçildi.</p>
+      ) : (
+        <p>
+          Maçın bütün zarları, maç başlamadan önce kilitlenen gizli bir sayıyla iki oyuncunun tarayıcısından
+          gelen rastgele sayılardan hesaplanır. Sunucu dahil kimse zarı sonradan değiştiremez.
+        </p>
+      )}
       {match ? (
         <>
           {seat !== null || match.stats.some((s) => s.rolls > 0) ? (
             <StatsTable stats={match.stats} names={names} />
           ) : null}
-          <dl className="seeds">
-            <dt>Kilit (maçtan önce yayınlandı)</dt>
-            <dd>{match.fair.commit}</dd>
-            <dt>Oyuncuların katkısı</dt>
-            <dd>{match.fair.client}</dd>
-            <dt>Gizli sayı</dt>
-            <dd>{match.fair.server ?? 'Maç bitince burada açıklanır.'}</dd>
-          </dl>
-          {match.fair.server && !check && (
+          {!match.rigged && (
+            <dl className="seeds">
+              <dt>Kilit (maçtan önce yayınlandı)</dt>
+              <dd>{match.fair.commit}</dd>
+              <dt>Oyuncuların katkısı</dt>
+              <dd>{match.fair.client}</dd>
+              <dt>Gizli sayı</dt>
+              <dd>{match.fair.server ?? 'Maç bitince burada açıklanır.'}</dd>
+            </dl>
+          )}
+          {match.fair.server && !match.rigged && !check && (
             <Button onClick={verify}>
               <ShieldCheck size={18} aria-hidden="true" /> Zarları kendi tarayıcında doğrula
             </Button>

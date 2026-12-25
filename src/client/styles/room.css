@@ -220,6 +220,11 @@
   font-weight: 620;
 }
 
+.torpil {
+  color: var(--brass);
+  font-weight: 620;
+}
+
 .shut-out {
   color: var(--text);
   font-weight: 620;

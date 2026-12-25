@@ -96,6 +96,7 @@ const notices = [
   z.object({ t: z.literal('room.stand') }),
   z.object({ t: z.literal('room.bot'), level: botLevel }),
   z.object({ t: z.literal('auto'), auto }),
+  z.object({ t: z.literal('torpil'), on: z.boolean() }),
   z.object({ t: z.literal('roll') }),
   z.object({
     t: z.literal('move'),

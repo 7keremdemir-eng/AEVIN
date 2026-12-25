@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   CircleArrowOutUpRight,
+  Clover,
   Dices,
   DoorOpen,
   Ellipsis,
@@ -195,6 +196,14 @@ function Dock({ onDialog, children }: { onDialog(dialog: RoomDialog): void; chil
     { label: 'Zar raporu', icon: <ShieldCheck size={19} />, onSelect: () => onDialog('fair') },
     { label: 'Ayarlar', icon: <Settings2 size={19} />, onSelect: openSettings },
   ];
+  if (botGame && seat !== null) {
+    const { torpil } = room.seats[seat]!;
+    items.unshift({
+      label: torpil ? 'Torpili kapat' : 'Torpil yap',
+      icon: <Clover size={19} />,
+      onSelect: () => table.setTorpil(!torpil),
+    });
+  }
   if (document.fullscreenEnabled)
     items.push({ label: 'Tam ekran', icon: <Maximize size={19} />, onSelect: toggleFullscreen });
   if (live) items.push({ label: 'Pes et', icon: <Flag size={19} />, onSelect: () => onDialog('resign') });

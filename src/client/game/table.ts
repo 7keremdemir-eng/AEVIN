@@ -829,6 +829,10 @@ class Table {
     this.pushAuto();
   }
 
+  setTorpil(on: boolean): void {
+    this.link.notify({ t: 'torpil', on });
+  }
+
   private pushAuto(): void {
     const { seat } = this;
     if (seat === null) return;
