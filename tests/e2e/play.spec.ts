@@ -80,6 +80,14 @@ test('bota karşı oynanır, ipucu istenip önerilen el oynanır', async ({ brow
   await expect(me.page.getByRole('menuitem', { name: 'Torpili kapat' })).toBeVisible();
   await me.page.getByRole('menuitem', { name: 'Zar raporu' }).click();
   await expect(me.page.getByRole('dialog', { name: 'Zar raporu' })).toBeVisible();
+  await me.page.keyboard.press('Escape');
+
+  // Bot maçı geçmişte tutulmaz: sonunda tekrarı da önerilmez.
+  await me.button('Diğer').click();
+  await me.page.getByRole('menuitem', { name: 'Masadan ayrıl' }).click();
+  await me.button('Maçı bitir').click();
+  await expect(me.page.getByRole('heading', { name: 'Bu maç onun oldu' })).toBeVisible();
+  await expect(me.page.getByRole('link', { name: 'Tekrarını izle' })).toHaveCount(0);
   expect(me.errors).toEqual([]);
 });
 

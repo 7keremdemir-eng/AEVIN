@@ -174,7 +174,9 @@ export class Hub implements RoomHost {
       NonNullable<RoomState['seats'][0]>,
       NonNullable<RoomState['seats'][0]>,
     ];
-    const records = seats.map((s) => (s.user.bot ? null : this.store.getUser(s.user.id)));
+    // Bot maçı ne sıralamaya girer ne geçmişte tutulur.
+    if (seats.some(({ user }) => user.bot)) return null;
+    const records = seats.map(({ user }) => this.store.getUser(user.id));
     const winner = match.winner!;
     const human = records.every((r) => r !== null);
     const ranked = room.state.options.ranked && human;

@@ -970,6 +970,20 @@ describe('botlar', () => {
     for (let i = 0; i < 5; i++) expect(roll()).toEqual(diceAt(server, client, diceIndex + i));
   });
 
+  it('bot maçı sıralamaya girmez, geçmişte iz bırakmaz', () => {
+    const world = new World(14);
+    const a = world.player('Kerem');
+    const code = a.create({ target: 1 }, 'easy');
+    world.advance(3000);
+    open(world, a);
+    winByMars(world, { by: () => a, code }, 0);
+    expect(a.match.winner).toBe(0);
+    const profile = a.request<Profile>({ t: 'profile', user: a.id });
+    expect(profile).toMatchObject({ position: null, wins: 0, history: [], rivals: [], matches: [] });
+    expect(a.request<LeaderRow[]>({ t: 'leaderboard', period: 'all' })).toEqual([]);
+    expect(() => a.request({ t: 'replay', match: a.match.id })).toThrow(/bulunamadı/);
+  });
+
   it('insana karşı torpil olmaz', () => {
     const world = new World(13);
     const { a, b } = seat(world);

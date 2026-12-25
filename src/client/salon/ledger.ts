@@ -1,3 +1,4 @@
+import { isBotId } from '../../server/core/bots';
 import { MemoryStore } from '../../server/store/memory-store';
 import { applyMatch } from '../../server/store/standing';
 import { type MatchRecord, newUser, type UserRecord } from '../../server/store/store';
@@ -37,6 +38,9 @@ const misjudged = ({ winner, score, replay }: MatchRecord): boolean => {
   const open = replay?.games.some((game) => game.result.points === 0) ? 1 : 0;
   return score[other(winner)] > score[winner] + open;
 };
+
+/** Bot maçları artık yazılmıyor; eskiden yazılanlar da deftere alınmaz. */
+const againstBot = ({ players }: MatchRecord): boolean => players.some(({ id }) => isBotId(id));
 
 const isLedger = (data: unknown): data is Ledger => {
   const { users, tokens, matches, values } = (data ?? {}) as Partial<Ledger>;
@@ -147,7 +151,7 @@ export class LedgerStore extends MemoryStore {
       news = true;
     }
     const known = new Set(this.matches.map((match) => match.id));
-    const fresh = other.matches.filter((match) => !known.has(match.id));
+    const fresh = other.matches.filter((match) => !known.has(match.id) && !againstBot(match));
     if (fresh.length > 0) {
       this.matches = [...this.matches, ...fresh].sort((a, b) => a.endedAt - b.endedAt);
       this.trim();

@@ -271,6 +271,28 @@ describe('defter', () => {
     expect(store.getUser('ali')!.rating).toBe(1519.9);
   });
 
+  test('eskiden yazılmış bot maçları silinir, başka kopyadan geri gelmez', () => {
+    const withBot = match('b1', 4000, false);
+    withBot.players[1] = { id: 'bot:medium', name: 'Kalfa Nuri', avatar: 'robot' };
+    const old: Ledger = {
+      users: [player('ali'), player('ece')],
+      tokens: [],
+      matches: [withBot, match('m1', 5000, false)],
+      values: [],
+    };
+    const storage = disk();
+    storage.setItem('tavla.defter', JSON.stringify(old));
+    const store = new LedgerStore(storage);
+    const check = () => {
+      expect(store.matchesOf('ali', 10).map((m) => m.id)).toEqual(['m1']);
+      expect(store.rivals('ali', 10).map((r) => r.userId)).toEqual(['ece']);
+      expect(storage.getItem('tavla.defter')).not.toContain('bot:medium');
+    };
+    check();
+    expect(store.merge(copy(old), true)).toBe(false);
+    check();
+  });
+
   test('eşit kayıtta ev sahibinin yazdığı ad geçerlidir', () => {
     const mine = new LedgerStore(disk());
     mine.saveUser(player('ali', { name: 'Eski' }));

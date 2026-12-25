@@ -165,7 +165,7 @@ function MatchResultCard({ room, final, onHide }: { room: RoomView; final: Final
             Yeni rakip çağır
           </Button>
         )}
-        {match.games.length > 0 && (
+        {match.games.length > 0 && !players.some((p) => p.bot) && (
           <Link href={`/tekrar/${match.id}`} className="btn">
             Tekrarını izle
           </Link>

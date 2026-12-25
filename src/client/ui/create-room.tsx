@@ -200,7 +200,9 @@ export function BotDialog({ onClose }: { onClose(): void }) {
         ))}
       </fieldset>
       <MatchFields options={options} onChange={(change) => setOptions((now) => ({ ...now, ...change }))} />
-      <p className="muted">Bot maçları puan tablosunu etkilemez. İpucu düğmesi yalnızca burada çalışır.</p>
+      <p className="muted">
+        Bot maçları sıralamaya girmez, geçmişte tutulmaz. İpucu düğmesi yalnızca burada çalışır.
+      </p>
     </Dialog>
   );
 }
