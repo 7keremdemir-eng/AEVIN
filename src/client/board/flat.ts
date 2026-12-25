@@ -1,14 +1,15 @@
 import { Color, type Quaternion, Vector3 } from 'three';
 import { OFF } from '../../shared/engine';
 import { AXES, BoardCore, CUBE_SIZE, FACE_VALUES } from './core';
+import { paintEmblem } from './emblems';
 import { CHECKER, diceField, pointX, toBottom } from './layout';
 import { pipLayout } from './pips';
 import type { Anchors, BoardConfig, BoardEvents } from './renderer';
 
-const shade = (hex: string, amount: number): string => {
+/** Açarken ışığın rengine, koyultarak gölgeye gider. */
+const shade = (hex: string, amount: number, light = '#ffdcb4'): string => {
   const c = new Color(hex);
-  // Açarken ampul ışığına, koyultarak gölgeye gider.
-  return `#${(amount > 0 ? c.lerp(new Color('#ffdcb4'), amount) : c.multiplyScalar(1 + amount)).getHexString()}`;
+  return `#${(amount > 0 ? c.lerp(new Color(light), amount) : c.multiplyScalar(1 + amount)).getHexString()}`;
 };
 
 /** Tepsiden uzak alandaki haneler: 7–18. */
@@ -76,6 +77,11 @@ export class FlatBoard extends BoardCore {
     };
   }
 
+  /** Ampulün sarısı siyahı kahveye, laciverti griye çevirir; takım renkleri beyaz ışık alır. */
+  private get light(): string | undefined {
+    return this.theme.team ? '#ffffff' : undefined;
+  }
+
   private enter(g: CanvasRenderingContext2D): void {
     const k = this.ratio * this.scale;
     g.setTransform(k, 0, 0, k, this.origin.x * this.ratio, this.origin.y * this.ratio);
@@ -84,6 +90,7 @@ export class FlatBoard extends BoardCore {
   private drawBackdrop(): void {
     const { layout, theme } = this;
     const { flat } = theme;
+    const { light } = this;
     const g = this.backdrop.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     const { width, height } = this.backdrop;
@@ -109,7 +116,7 @@ export class FlatBoard extends BoardCore {
     g.shadowBlur = this.scale * this.ratio * 0.7;
     g.shadowOffsetY = this.scale * this.ratio * 0.25;
     const wood = g.createLinearGradient(-W / 2, -H / 2, W / 2, H / 2);
-    wood.addColorStop(0, shade(flat.frame, 0.16));
+    wood.addColorStop(0, shade(flat.frame, 0.16, light));
     wood.addColorStop(1, shade(flat.frame, -0.3));
     g.fillStyle = wood;
     g.beginPath();
@@ -135,9 +142,13 @@ export class FlatBoard extends BoardCore {
       g.fillRect(x - width / 2, -half, width, 0.7);
     };
     for (const x of layout.fieldX) well(x, layout.fieldWidth, flat.field);
-    well(layout.trayX, layout.tray, shade(flat.field, -0.62));
-    g.fillStyle = shade(flat.frame, 0.05);
+    well(layout.trayX, layout.tray, flat.tray ?? shade(flat.field, -0.62));
+    g.fillStyle = shade(flat.frame, 0.05, light);
     g.fillRect(layout.trayX - layout.tray / 2, -0.15, layout.tray, 0.3);
+    flat.bar?.forEach((color, i) => {
+      g.fillStyle = color;
+      g.fillRect(layout.barX - (i === 0 ? layout.bar / 2 : 0), -half, layout.bar / 2, half * 2);
+    });
     g.fillStyle = 'rgba(0,0,0,.4)';
     g.fillRect(layout.barX - 0.02, -half, 0.04, half * 2);
 
@@ -159,19 +170,24 @@ export class FlatBoard extends BoardCore {
       g.stroke();
     }
     g.strokeStyle = flat.line;
-    for (const x of layout.fieldX)
-      for (const turn of [0, Math.PI / 4]) {
-        g.save();
-        g.translate(x, 0);
-        g.rotate(turn);
+    for (const x of layout.fieldX) {
+      g.save();
+      g.translate(x, 0);
+      if (theme.emblem) {
+        const { a, b, line: inlay, field } = flat;
+        paintEmblem(g, theme.emblem, layout.compact, { a, b, inlay, field });
+      } else {
         g.globalAlpha = 0.6;
         g.strokeRect(-0.5, -0.5, 1, 1);
-        g.restore();
+        g.rotate(Math.PI / 4);
+        g.strokeRect(-0.5, -0.5, 1, 1);
       }
+      g.restore();
+    }
   }
 
   protected paint(): void {
-    const { g, layout, config } = this;
+    const { g, layout, config, light } = this;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.backdrop, 0, 0);
     this.enter(g);
@@ -209,7 +225,7 @@ export class FlatBoard extends BoardCore {
         g.beginPath();
         g.roundRect(x - CHECKER.radius, z, CHECKER.radius * 2, CHECKER.height, 0.05);
         g.fill();
-        g.strokeStyle = shade(look.color, look.color < '#8' ? 0.25 : -0.35);
+        g.strokeStyle = shade(look.color, look.color < '#8' ? 0.25 : -0.35, light);
         g.lineWidth = 0.025;
         g.stroke();
         continue;
@@ -220,7 +236,7 @@ export class FlatBoard extends BoardCore {
       g.arc(x + 0.05 + lift * 0.2, z + 0.08 + lift * 0.3, r, 0, Math.PI * 2);
       g.fill();
       const body = g.createRadialGradient(x - r * 0.35, z - r * 0.45, r * 0.1, x, z, r);
-      body.addColorStop(0, shade(look.color, 0.22));
+      body.addColorStop(0, shade(look.color, 0.22, light));
       body.addColorStop(0.75, look.color);
       body.addColorStop(1, shade(look.color, -0.3));
       g.fillStyle = body;
@@ -232,9 +248,16 @@ export class FlatBoard extends BoardCore {
         [0.72, -0.28],
         [0.45, -0.2],
       ] as const) {
-        g.strokeStyle = shade(look.color, look.color < '#8' ? -tone * 0.8 : tone);
+        g.strokeStyle = shade(look.color, look.color < '#8' ? -tone * 0.8 : tone, light);
         g.beginPath();
         g.arc(x, z, r * k, 0, Math.PI * 2);
+        g.stroke();
+      }
+      if (look.ring) {
+        g.strokeStyle = look.ring;
+        g.lineWidth = 0.055;
+        g.beginPath();
+        g.arc(x, z, r * 0.685, 0, Math.PI * 2);
         g.stroke();
       }
     }

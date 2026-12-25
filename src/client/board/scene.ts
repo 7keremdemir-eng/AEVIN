@@ -235,17 +235,18 @@ export class BoardScene extends BoardCore {
 
     // Kutunun ortadaki iki duvarı (bar) ve tepsi bölmesi
     const inner = layout.half;
-    const plank = (x0: number, x1: number, top: number, offset: number) => {
+    const plank = (x0: number, x1: number, top: number, offset: number, wood = frameWood) => {
       const geometry = beamGeometry(rect(x0, -inner, x1, inner), BASE_Y, top, bevel * 0.8, 'z', 1, [
         offset * 6,
         offset * 7,
       ]);
       scaleUv(geometry, 1 / 6, 1 / uv);
-      return add(geometry, frameWood);
+      return add(geometry, wood);
     };
     const barHalf = layout.bar / 2;
-    plank(layout.barX - barHalf, layout.barX, BAR_TOP, 0.35);
-    plank(layout.barX, layout.barX + barHalf, BAR_TOP, 0.62);
+    const [barLeft, barRight] = theme.bar?.map((half) => skin(baker.plain(half, [6, 14], 1), varnish)) ?? [];
+    plank(layout.barX - barHalf, layout.barX, BAR_TOP, 0.35, barLeft);
+    plank(layout.barX, layout.barX + barHalf, BAR_TOP, 0.62, barRight);
     const inward = layout.flipped ? 1 : -1;
     const wallX = layout.trayX + inward * (layout.tray / 2);
     plank(
@@ -255,8 +256,10 @@ export class BoardScene extends BoardCore {
       0.82,
     );
 
-    // Pirinç menteşeler
-    const brass = keep(new THREE.MeshStandardMaterial({ color: '#c9973f', metalness: 1, roughness: 0.32 }));
+    // Menteşeler
+    const brass = keep(
+      new THREE.MeshStandardMaterial({ color: theme.hinge ?? '#c9973f', metalness: 1, roughness: 0.32 }),
+    );
     if (!layout.compact)
       for (const z of [-1, 1]) {
         const plate = add(new THREE.BoxGeometry(0.7, 0.03, 0.62), brass);
@@ -339,7 +342,7 @@ export class BoardScene extends BoardCore {
     for (const side of [0, 1] as const) {
       const look = theme.checkers[side];
       const lab = new Baker(renderer, 1);
-      const baked = lab.checker(look.color, look.vein, side * 7 + 2);
+      const baked = lab.checker(look, side * 7 + 2);
       lab.dispose();
       this.baked.push(baked);
       const material = this.checkers[side].material as THREE.MeshPhysicalMaterial;

@@ -3,8 +3,10 @@ import { Component, lazy, type ReactNode, Suspense, useEffect } from 'react';
 import { type BaseLocationHook, Link, Route, Router, Switch, useLocation, useRoute } from 'wouter';
 import { create } from 'zustand';
 import { describeOptions } from '../shared/options';
+import { themeById } from './board/themes';
 import { LobbyPage } from './pages/lobby';
 import { dismissToast, useApp } from './state/app';
+import { useSettings } from './state/settings';
 import { ensureMe, IdentityDialog } from './ui/identity';
 import { Avatar, Button, Dialog, IconButton, Wordmark } from './ui/kit';
 
@@ -19,7 +21,20 @@ const SettingsDialog = lazy(() => import('./ui/settings'));
 export const useSettingsDialog = create<{ open: boolean }>(() => ({ open: false }));
 export const openSettings = (): void => useSettingsDialog.setState({ open: true });
 
+/** Adların yanındaki pul işareti, oyuncunun kendi tahtasındaki pulla aynı renkte olsun. */
+function useCheckerColors(): void {
+  const theme = useSettings((s) => s.theme);
+  useEffect(() => {
+    const { style } = document.documentElement;
+    themeById(theme).checkers.forEach(({ color, ring }, side) => {
+      style.setProperty(`--checker-${side}`, color);
+      style.setProperty(`--checker-${side}-ring`, ring ?? '');
+    });
+  }, [theme]);
+}
+
 export function App({ hook }: { hook?: BaseLocationHook }) {
+  useCheckerColors();
   // Lobideyken masanın kodunu arkadan indir: odaya girince beklenmesin.
   useEffect(() => {
     const timer = setTimeout(() => void loadRoom(), 2500);

@@ -112,5 +112,33 @@ test('3B masada pul dokunuşla oynanır', async ({ browser }) => {
     (now) => now.phase === 'move' && !now.rolling && Player.legal(now).length > 0,
   );
   await me.playMove(rolled, Player.legal(rolled)[0]!);
+
+  // Maç sürerken takım tahtasına geçilir; oyun kaldığı yerden sürer, seçim kalıcıdır.
+  const before = (await me.probe())!.board;
+  await me.button('Diğer').click();
+  await me.page.getByRole('menuitem', { name: 'Ayarlar' }).click();
+  const settings = me.page.getByRole('dialog', { name: 'Ayarlar' });
+  const teams = settings.getByRole('group', { name: 'Takım tahtası' });
+  await expect(teams.getByRole('radio')).toHaveCount(3);
+  await teams.getByText('Fenerbahçe').click();
+  await expect(teams.getByRole('radio', { name: 'Fenerbahçe' })).toBeChecked();
+  await expect
+    .poll(() =>
+      teams
+        .locator('img')
+        .evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth === 400)),
+    )
+    .toBe(true);
+  await me.page.keyboard.press('Escape');
+  await expect(me.page.getByRole('region', { name: me.name }).locator('.disc')).toHaveCSS(
+    'background-color',
+    'rgb(255, 226, 26)',
+  );
+  expect((await me.probe())!.board).toBe(before);
+  await me.page.reload();
+  await me.boardReady();
+  expect(await me.page.evaluate(() => JSON.parse(localStorage.getItem('tavla.ayarlar')!).state.theme)).toBe(
+    'fenerbahce',
+  );
   expect(me.errors).toEqual([]);
 });

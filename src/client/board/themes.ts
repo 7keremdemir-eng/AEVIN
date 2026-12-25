@@ -1,3 +1,5 @@
+import type { EmblemId } from './emblems';
+
 /** Yüzey malzemeleri: dokuların tamamı kodla üretilir (bkz. bake.ts). */
 export type Surface =
   | { kind: 'wood'; dark: string; mid: string; light: string; gloss?: number }
@@ -11,21 +13,38 @@ export interface CheckerLook {
   /** Damar/mermer dokusunun rengi. */
   vein: string;
   roughness: number;
+  /** Pulun yüzüne kakılmış ince halka. */
+  ring?: string;
 }
 
 export interface BoardTheme {
   id: string;
   name: string;
+  /** Takım renklerindeki tahtalar ayarlarda ayrı durur. */
+  team?: boolean;
   frame: Surface;
   field: Surface;
   pointA: Surface;
   pointB: Surface;
   inlay: Surface;
+  /** Ortadaki duvarın iki yarısı; verilmezse çerçeveyle aynı. */
+  bar?: [Surface, Surface];
+  hinge?: string;
+  /** Alanların ortasındaki desen; verilmezse Selçuklu yıldızı. */
+  emblem?: EmblemId;
   tray: Surface;
   table: string;
   checkers: [CheckerLook, CheckerLook];
   /** 2B görünüm ve lobi önizlemesi için düz renkler. */
-  flat: { field: string; frame: string; a: string; b: string; line: string };
+  flat: {
+    field: string;
+    frame: string;
+    a: string;
+    b: string;
+    line: string;
+    bar?: [string, string];
+    tray?: string;
+  };
 }
 
 const IVORY: CheckerLook = { color: '#f1e6cf', vein: '#d9c49b', roughness: 0.32 };
@@ -85,6 +104,95 @@ export const THEMES: readonly BoardTheme[] = [
     table: '#2b5a5c',
     checkers: [{ color: '#fbf6ea', vein: '#e3d8bf', roughness: 0.3 }, NAVY],
     flat: { field: '#d2ab73', frame: '#83552b', a: '#5a371e', b: '#a85a32', line: '#3a2212' },
+  },
+  {
+    id: 'besiktas',
+    name: 'Beşiktaş',
+    team: true,
+    frame: { kind: 'wood', dark: '#040507', mid: '#0f1319', light: '#1f252f', gloss: 0.95 },
+    field: { kind: 'leather', color: '#cbd8ee' },
+    pointA: { kind: 'leather', color: '#0b0e15' },
+    pointB: { kind: 'leather', color: '#6f7a8d' },
+    inlay: { kind: 'metal', color: '#c9ccd2' },
+    bar: [
+      { kind: 'wood', dark: '#040507', mid: '#0f1319', light: '#1f252f', gloss: 0.95 },
+      { kind: 'wood', dark: '#bcc8dc', mid: '#d3ddef', light: '#e8effc', gloss: 0.95 },
+    ],
+    hinge: '#c9ccd2',
+    emblem: 'kartal',
+    tray: { kind: 'felt', color: '#232833' },
+    table: '#363f4e',
+    checkers: [
+      { color: '#e9effb', vein: '#ced7e6', roughness: 0.3, ring: '#14171d' },
+      { color: '#14171d', vein: '#2b303a', roughness: 0.26, ring: '#e9effb' },
+    ],
+    flat: {
+      field: '#d6d4ce',
+      frame: '#17181b',
+      a: '#131416',
+      b: '#83878e',
+      line: '#9ea2a9',
+      bar: ['#17181b', '#e4e2dc'],
+      tray: '#26282c',
+    },
+  },
+  {
+    id: 'galatasaray',
+    name: 'Galatasaray',
+    team: true,
+    frame: { kind: 'wood', dark: '#2a0409', mid: '#5c0b18', light: '#7d1524', gloss: 0.9 },
+    field: { kind: 'leather', color: '#650519' },
+    pointA: { kind: 'leather', color: '#a80d2a' },
+    pointB: { kind: 'leather', color: '#ee9f14' },
+    inlay: { kind: 'metal', color: '#e0b050' },
+    bar: [
+      { kind: 'wood', dark: '#c27a0c', mid: '#eda81f', light: '#ffc74a', gloss: 0.9 },
+      { kind: 'wood', dark: '#5e0716', mid: '#980f28', light: '#b81d38', gloss: 0.9 },
+    ],
+    emblem: 'aslan',
+    tray: { kind: 'felt', color: '#2c060d' },
+    table: '#3c2a20',
+    checkers: [
+      { color: '#ffc22e', vein: '#eaa31a', roughness: 0.3, ring: '#8f1127' },
+      { color: '#b3122e', vein: '#cc2a40', roughness: 0.28, ring: '#ffc22e' },
+    ],
+    flat: {
+      field: '#4d0c18',
+      frame: '#5c0b18',
+      a: '#9c122a',
+      b: '#eaa520',
+      line: '#e0b050',
+      bar: ['#e9a51f', '#980f28'],
+    },
+  },
+  {
+    id: 'fenerbahce',
+    name: 'Fenerbahçe',
+    team: true,
+    frame: { kind: 'wood', dark: '#050b1c', mid: '#0e1d44', light: '#1a2f63', gloss: 0.9 },
+    field: { kind: 'leather', color: '#17357c' },
+    pointA: { kind: 'leather', color: '#061650' },
+    pointB: { kind: 'leather', color: '#f2d40f' },
+    inlay: { kind: 'metal', color: '#e6c65a' },
+    bar: [
+      { kind: 'wood', dark: '#c9a80a', mid: '#f0d313', light: '#ffe94a', gloss: 0.9 },
+      { kind: 'wood', dark: '#071230', mid: '#12275e', light: '#1f3c80', gloss: 0.9 },
+    ],
+    emblem: 'kanarya',
+    tray: { kind: 'felt', color: '#0a1636' },
+    table: '#27303f',
+    checkers: [
+      { color: '#ffe21a', vein: '#ecc90a', roughness: 0.3, ring: '#10265c' },
+      { color: '#12275e', vein: '#23408a', roughness: 0.28, ring: '#ffe21a' },
+    ],
+    flat: {
+      field: '#1f3f86',
+      frame: '#0e1d44',
+      a: '#0b1c47',
+      b: '#eccf12',
+      line: '#e6c65a',
+      bar: ['#eccf12', '#12275e'],
+    },
   },
 ];
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { type EmblemId, paintEmblem } from './emblems';
 import type { Layout } from './layout';
-import type { Surface } from './themes';
+import type { BoardTheme, CheckerLook, Surface } from './themes';
 
 /**
  * Doku fırını: ahşap damarı, sedef, çuha ve deri birer GLSL fonksiyonudur;
@@ -176,13 +177,17 @@ const STRIP = /* glsl */ `
 `;
 
 const CHECKER = /* glsl */ `
-  uniform vec3 uColor, uVein;
+  uniform vec3 uColor, uVein, uRing;
+  uniform float uRinged;
   void main() {
     vec2 p = vUv * uSize;
     float n = fbm(p * 1.6 + uSeed);
     float marble = smoothstep(0.42, 0.62, fbm(p * vec2(2.4, 1.1) + n * 3.4 + uSeed));
     float speck = noise(p * 42.0);
     vec3 c = mix(uColor, uVein, marble * 0.5) * (0.94 + 0.1 * speck);
+    // Üst yüzün ortası dokuda (0.5, 0.55)'e düşer (bkz. checkerGeometry); halka dış oluğa oturur.
+    float r = length((vUv - vec2(0.5, 0.55)) * 2.1);
+    c = mix(c, uRing, uRinged * smoothstep(0.615, 0.635, r) * (1.0 - smoothstep(0.735, 0.755, r)));
     finish(Mat(c, 0.4 + 0.12 * marble, 0.0, 0.5));
   }
 `;
@@ -275,9 +280,9 @@ export class Baker {
     };
   }
 
-  field(layout: Layout, theme: { field: Surface; pointA: Surface; pointB: Surface; inlay: Surface }): Baked {
+  field(layout: Layout, theme: BoardTheme): Baked {
     const size: [number, number] = [layout.fieldWidth, layout.half * 2];
-    const mask = new THREE.CanvasTexture(drawFieldMask(layout, this.density));
+    const mask = new THREE.CanvasTexture(drawFieldMask(layout, this.density, theme.emblem));
     mask.colorSpace = THREE.NoColorSpace;
     mask.generateMipmaps = false;
     mask.minFilter = THREE.LinearFilter;
@@ -304,10 +309,12 @@ export class Baker {
     return this.bake(STRIP, [1024, 128], [8, 1], { uField: spec(base), uInlay: spec(inlay), uSeed: 3 }, true);
   }
 
-  checker(color: string, vein: string, seed: number): Baked {
+  checker({ color, vein, ring }: CheckerLook, seed: number): Baked {
     return this.bake(CHECKER, [256, 256], [1, 1], {
       uColor: linear(color),
       uVein: linear(vein),
+      uRing: linear(ring ?? color),
+      uRinged: ring ? 1 : 0,
       uSeed: seed,
     });
   }
@@ -318,7 +325,7 @@ export class Baker {
 }
 
 /** Haneler ve kakmalar. Kırmızı: A üçgenleri, yeşil: B üçgenleri, mavi: kakma. */
-function drawFieldMask(layout: Layout, density: number): HTMLCanvasElement {
+function drawFieldMask(layout: Layout, density: number, emblem?: EmblemId): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   const scale = Math.min(density, 4096 / (layout.half * 2));
   const W = layout.fieldWidth;
@@ -368,9 +375,14 @@ function drawFieldMask(layout: Layout, density: number): HTMLCanvasElement {
     }
   }
 
-  // Orta madalyon: Selçuklu yıldızı
   g.save();
   g.translate(W / 2, H / 2);
+  if (emblem) {
+    paintEmblem(g, emblem, layout.compact, { a: '#f00', b: '#0f0', inlay: '#00f', field: '#000' });
+    g.restore();
+    return canvas;
+  }
+  // Orta madalyon: Selçuklu yıldızı
   const star = (r: number, points: number, inner: number, turn = 0) => {
     g.beginPath();
     for (let k = 0; k < points * 2; k++) {

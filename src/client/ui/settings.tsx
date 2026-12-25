@@ -39,25 +39,32 @@ export default function SettingsDialog({ onClose }: { onClose(): void }) {
   );
 }
 
+const BOARDS = [
+  { legend: 'Tahta', themes: THEMES.filter((theme) => !theme.team) },
+  { legend: 'Takım tahtası', themes: THEMES.filter((theme) => theme.team) },
+];
+
 function BoardSettings() {
   const { theme, view, quality, flipped } = useSettings();
   return (
     <>
-      <fieldset className="themes">
-        <legend>Tahta</legend>
-        {THEMES.map(({ id, name }) => (
-          <label key={id}>
-            <input
-              type="radio"
-              name="theme"
-              checked={id === theme}
-              onChange={() => setSettings({ theme: id })}
-            />
-            <img src={asset(`themes/${id}.webp`)} alt="" width={400} height={250} loading="lazy" />
-            <span>{name}</span>
-          </label>
-        ))}
-      </fieldset>
+      {BOARDS.map(({ legend, themes }) => (
+        <fieldset key={legend} className="themes">
+          <legend>{legend}</legend>
+          {themes.map(({ id, name }) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="theme"
+                checked={id === theme}
+                onChange={() => setSettings({ theme: id })}
+              />
+              <img src={asset(`themes/${id}.webp`)} alt="" width={400} height={250} loading="lazy" />
+              <span>{name}</span>
+            </label>
+          ))}
+        </fieldset>
+      ))}
       <Segmented<Settings['view']>
         label="Görünüm"
         value={view}
