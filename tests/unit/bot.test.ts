@@ -6,6 +6,7 @@ import { type CubeSpot, doublingGain, shouldTake, weighCube } from '../../src/bo
 import { shots } from '../../src/bot/features';
 import { matchEquity } from '../../src/bot/match-equity';
 import { evaluate, rawOutputs } from '../../src/bot/net';
+import { torpilDice } from '../../src/bot/torpil';
 import {
   allPlays,
   at,
@@ -74,7 +75,7 @@ describe('toplama tablosu', () => {
     expect(bearoffRolls(board({ 7: 1 }, {}), 0)).toBeNull();
   });
 
-  it('seçilen hamle hiçbir alternatiften yavaş değildir', () => {
+  it('seçilen hamle en hızlısından elle tutulur biçimde yavaş değildir', () => {
     const random = seeded(11);
     for (let i = 0; i < 40; i++) {
       const layout: Record<number, number> = {};
@@ -91,7 +92,7 @@ describe('toplama tablosu', () => {
         after[m.to]!++;
       }
       const best = Math.min(...allPlays(b, 0, left).map((p) => bearoffRolls(p.board, 0)!));
-      expect(bearoffRolls(after, 0)! - best).toBeLessThan(0.005);
+      expect(bearoffRolls(after, 0)! - best).toBeLessThan(0.0151);
     }
   });
 
@@ -108,6 +109,22 @@ describe('toplama tablosu', () => {
         expect(paths(choosePlay(board(layout, home), 0, [1, 1, 1, 1], { level, rules }))).toBe(
           '1/0 1/0 1/0 1/0',
         );
+  });
+
+  it('fark yok denecek kadarsa arkadaki pulu öne getirip boş kapıyı doldurur', () => {
+    // Bir oyuncunun sorusundan: 6-3'te 6'dan bir pul alınınca kalan 3 neden 5'ten oynandı?
+    const home = { 1: 3, 2: 2, 3: 3, 4: 2, 5: 3, 6: 2 };
+    for (const layout of [
+      { 6: 2, 5: 2, 2: 3 },
+      { 6: 2, 5: 2, 4: 1, 2: 1, 1: 2 },
+      { 6: 2, 5: 2, 4: 1, 2: 1, 1: 6 },
+      { 6: 2, 5: 2, 4: 2, 2: 1, 1: 5 },
+    ])
+      expect(paths(choosePlay(board(layout, home), 0, [6, 3], { level: 'hard', rules }))).toBe('6/0 6/3');
+    // Gerçekten daha hızlıysa yine hızlı olan oynanır: burada 1. kapıyı doldurmak kazandırıyor.
+    expect(
+      paths(choosePlay(board({ 6: 2, 5: 1, 4: 6, 2: 1 }, home), 0, [6, 3], { level: 'hard', rules })),
+    ).toBe('6/0 4/1');
   });
 
   it('son altı pulda hiçbir zarda, aynı hızda daha çok pul alan seçeneği kaçırmaz', () => {
@@ -149,6 +166,30 @@ describe('toplama tablosu', () => {
       });
       expect(paths(moves)).toBe('1/0 1/0 1/0 1/0');
     }
+  });
+});
+
+describe('torpil', () => {
+  it('toplarken oyuncuya iki pul aldıran, robota en çok bir pul aldıran zar gelir', () => {
+    const b = board({ 6: 1, 5: 1, 2: 3 }, { 1: 3, 2: 2, 3: 3, 4: 2, 5: 3, 6: 2 });
+    const taken = (dice: [number, number]) =>
+      Math.max(...allPlays(b, 0, diceToLeft(dice), [], rules).map((p) => at(p.board, 0, OFF))) -
+      at(b, 0, OFF);
+    const random = seeded(3);
+    for (let i = 0; i < 60; i++) {
+      expect(taken(torpilDice(b, 0, true, { rules, random }))).toBeGreaterThanOrEqual(2);
+      expect(taken(torpilDice(b, 0, false, { rules, random }))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('toplarken de çift, gerçek zardaki kadar seyrek gelir', () => {
+    const b = board({ 6: 3, 5: 3, 4: 3, 3: 2, 2: 2, 1: 2 }, { 1: 3, 2: 2, 3: 3, 4: 2, 5: 3, 6: 2 });
+    const random = seeded(4);
+    const doubles = Array.from({ length: 600 }, () => torpilDice(b, 0, true, { rules, random })).filter(
+      ([x, y]) => x === y,
+    ).length;
+    expect(doubles / 600).toBeGreaterThan(0.1);
+    expect(doubles / 600).toBeLessThan(0.25);
   });
 });
 

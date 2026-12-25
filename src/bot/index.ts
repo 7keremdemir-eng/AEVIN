@@ -37,7 +37,7 @@ const STYLES: Record<BotLevel, Style> = {
 };
 
 /** Aradaki fark bundan azsa seçenekler başa baştır: beklenen el sayısı ve beklenen puan. */
-const EVEN = { rolls: 0.005, points: 0.01 };
+const EVEN = { rolls: 0.015, points: 0.01 };
 
 /** Sıra rakipteyken `side` için beklenen puan. */
 export function valueAfter(board: Board, side: Side, rules: PlayRules): number {
@@ -75,17 +75,22 @@ function raceValue(play: Play, side: Side): number {
   return -100 - outside * 3 - pipCount(play.board, side) / 8.167;
 }
 
-/** En hızlı toplayan hamle; başa baş kalanlardan en çok pul alanı. */
+/** Evde geride kalanlar: 6'daki, sonra 5'teki… pullar azaldıkça küçülen sayı. */
+const tail = (board: Board, side: Side): number =>
+  isAllHome(board, side) ? [6, 5, 4, 3, 2, 1].reduce((n, p) => n * 16 + at(board, side, p), 0) : 0;
+
+/** En hızlı toplayan hamle; başa baş kalanlardan en çok pul alanı, sonra en gerideki pulu oynatanı. */
 function fastest(plays: Play[], side: Side): Play {
   const scored = plays.map((play) => ({
     play,
     value: raceValue(play, side),
     off: at(play.board, side, OFF),
+    tail: tail(play.board, side),
   }));
   const best = Math.max(...scored.map((s) => s.value));
   return scored
     .filter((s) => s.value >= best - EVEN.rolls)
-    .sort((x, y) => y.off - x.off || y.value - x.value)[0]!.play;
+    .sort((x, y) => y.off - x.off || x.tail - y.tail || y.value - x.value)[0]!.play;
 }
 
 export interface ChooseOptions {

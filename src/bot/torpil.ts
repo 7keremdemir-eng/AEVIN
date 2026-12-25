@@ -1,4 +1,15 @@
-import { allPlays, at, type Board, type Dice, diceToLeft, hasContact, type Side } from '../shared/engine';
+import {
+  allPlays,
+  at,
+  type Board,
+  type Dice,
+  diceToLeft,
+  hasContact,
+  isAllHome,
+  OFF,
+  type Side,
+} from '../shared/engine';
+import { bearoffRolls } from './bearoff';
 import { type PlayRules, valueAfter } from './index';
 
 /** Kırmak ve kapı almak, elin beklenen puanına ek olarak bu kadar sayılır. */
@@ -19,10 +30,13 @@ const gates = (board: Board, side: Side): number =>
 /** Bu zar, en iyi oynanışıyla `side` için ne kadar iyi? */
 function worth(board: Board, side: Side, dice: Dice, rules: PlayRules): number {
   const [a, b] = dice;
-  // Temas kalmadıysa yalnızca hız önemli. Hep büyük çift gelmesin diye 12'den ötesi aynı sayılır.
-  if (!hasContact(board)) return Math.min(a === b ? a * 4 : a + b, 12) / 12;
+  // Temas kalmadıysa yalnızca hız önemli: eve kadar yol, evde alınan pul ve kalan el sayısı.
+  if (!hasContact(board) && !isAllHome(board, side)) return Math.min(a === b ? a * 4 : a + b, 12) / 12;
+  const plays = allPlays(board, side, diceToLeft(dice), [], rules);
+  if (!hasContact(board))
+    return Math.max(...plays.map((play) => at(play.board, side, OFF) - bearoffRolls(play.board, side)!));
   const before = gates(board, side);
-  const values = allPlays(board, side, diceToLeft(dice), [], rules).map(
+  const values = plays.map(
     (play) =>
       valueAfter(play.board, side, rules) +
       (play.moves.some((move) => move.hit) ? PRIZE.hit : 0) +
@@ -45,10 +59,14 @@ export function torpilDice(
   good: boolean,
   { rules, random, opening = false }: TorpilOptions,
 ): Dice {
-  const rolls = ROLLS.filter(([a, b]) => !opening || a !== b).map((dice) => {
-    const value = worth(board, side, dice, rules);
-    return { dice, value: good ? value - (dice[0] === dice[1] ? DOUBLE : 0) : -value };
-  });
+  // Yarışta çift hep en hızlısıdır; gerçek zardaki gibi altı elde bir gelsin.
+  const pair = good && !hasContact(board) ? random() < 1 / 6 : null;
+  const rolls = ROLLS.filter(([a, b]) => (pair === null ? !opening || a !== b : (a === b) === pair)).map(
+    (dice) => {
+      const value = worth(board, side, dice, rules);
+      return { dice, value: good ? value - (dice[0] === dice[1] ? DOUBLE : 0) : -value };
+    },
+  );
   const best = Math.max(...rolls.map((r) => r.value));
   // Çiftler tek, ötekiler iki türlü gelir; gerçek zardaki gibi.
   const pool = rolls

@@ -36,6 +36,11 @@ test('hamle geri alınır, sürüklenerek oynanır, el oyuncu isteyince biter', 
   await rival.until((now) => now.turn === other(start.turn) && now.phase === 'roll');
   await expect(rival.button('Zar at')).toBeVisible();
   expect([...a.errors, ...b.errors]).toEqual([]);
+
+  // Arkadaşlar arasında zara karışılamaz.
+  await a.button('Diğer').click();
+  await expect(a.page.getByRole('menuitem', { name: 'Zar raporu' })).toBeVisible();
+  await expect(a.page.getByRole('menuitem', { name: /Torpil/ })).toHaveCount(0);
 });
 
 test('oto zar açık olan oyuncunun zarı kendiliğinden atılır', async ({ browser }) => {

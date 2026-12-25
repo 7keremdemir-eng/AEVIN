@@ -984,12 +984,23 @@ describe('botlar', () => {
     expect(() => a.request({ t: 'replay', match: a.match.id })).toThrow(/bulunamadı/);
   });
 
-  it('insana karşı torpil olmaz', () => {
+  it('insana karşı torpil olmaz: zar hep kilitli sıradan gelir', () => {
     const world = new World(13);
-    const { a, b } = seat(world);
+    const { a, b, by, code } = seat(world);
     a.send({ t: 'torpil', on: true });
     expect(a.last('toast')!.text).toBe('Torpil yalnızca robota karşı açılır.');
     expect(b.room.seats.map((s) => s!.torpil)).toEqual([false, false]);
+    // Biri kayda elle torpil yazsa bile zar değişmez.
+    const room = world.hub.roomByCode(code)!;
+    for (const s of room.state.seats) s!.torpil = true;
+    const { fair, diceIndex } = room.state.match!;
+    for (let i = 0; i < 40; i++) {
+      const turn: Side = i % 2 === 0 ? 0 : 1;
+      room.arrange({ phase: 'roll', turn, board: encodeBoard(initialBoard()) });
+      by(turn).send({ t: 'roll' });
+      expect(a.match.game.dice).toEqual(diceAt(fair.server, fair.client, diceIndex + i));
+    }
+    expect(a.match.rigged).toBe(false);
   });
 
   it('bota karşı ipucu verilir, insana karşı verilmez', () => {
